@@ -1,0 +1,311 @@
+<template>
+  <Teleport to="body">
+    <div v-if="open && data" class="invoice-print-root fixed inset-0 z-[100] overflow-y-auto bg-slate-900/60 backdrop-blur-sm">
+      <div class="invoice-print-toolbar sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div class="flex min-w-0 items-center gap-3">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#273e50] text-sm font-bold text-white">J</div>
+          <div class="min-w-0">
+            <p class="truncate text-sm font-semibold text-slate-800">Vista previa · {{ documentTitle }} {{ data.internalNumber }}</p>
+            <p class="text-xs text-slate-500">Formato A4 · Lista para imprimir o guardar como PDF</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn btn-secondary" @click="$emit('close')">Cerrar</button>
+          <button type="button" class="btn btn-primary" @click="printNow">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zM7 9V5a2 2 0 012-2h6a2 2 0 012 2v4" />
+            </svg>
+            Imprimir / Guardar PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="invoice-print-sheet mx-auto my-6 w-full max-w-[210mm] bg-white px-6 py-8 text-slate-800 shadow-2xl sm:px-10 sm:py-10">
+        <header class="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 pb-6">
+          <div class="flex items-start gap-3">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#273e50] text-xl font-bold text-white">J</div>
+            <div>
+              <p class="text-lg font-bold tracking-tight text-[#273e50]">{{ companyName }}</p>
+              <p v-if="companyRnc" class="text-xs text-slate-500">RNC {{ companyRnc }}</p>
+              <p v-if="companyAddress" class="mt-1 max-w-xs text-[10px] leading-relaxed text-slate-500">{{ companyAddress }}</p>
+              <p v-if="companyPhone" class="text-[10px] text-slate-500">Tel. {{ companyPhone }}</p>
+            </div>
+          </div>
+          <div class="text-left sm:text-right">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#00b3a0]">Comprobante fiscal</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#273e50]">{{ documentTitle }}</h1>
+            <p class="mt-1 text-sm font-semibold text-slate-600">NCF {{ data.ncf || '—' }}</p>
+            <p class="text-xs text-slate-500">{{ data.internalNumber }}</p>
+            <span class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#00b3a0]" aria-hidden="true"></span>
+              {{ data.status || 'Emitida' }}
+            </span>
+          </div>
+        </header>
+
+        <section class="mt-6 grid gap-5 sm:grid-cols-2">
+          <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Cliente</p>
+            <p class="mt-1.5 text-sm font-bold text-[#273e50]">{{ data.customerName || 'Cliente no especificado' }}</p>
+            <dl class="mt-3 space-y-1 text-[11px] leading-relaxed text-slate-600">
+              <div v-if="data.customerRnc" class="flex gap-2">
+                <dt class="w-20 shrink-0 text-slate-400">RNC</dt>
+                <dd>{{ data.customerRnc }}</dd>
+              </div>
+              <div v-if="data.customerPhone" class="flex gap-2">
+                <dt class="w-20 shrink-0 text-slate-400">Teléfono</dt>
+                <dd>{{ data.customerPhone }}</dd>
+              </div>
+              <div v-if="data.customerAddress" class="flex gap-2">
+                <dt class="w-20 shrink-0 text-slate-400">Dirección</dt>
+                <dd>{{ data.customerAddress }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="rounded-lg border border-slate-200 p-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Detalle del documento</p>
+            <dl class="mt-3 space-y-2 text-[11px]">
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Fecha</dt>
+                <dd class="font-semibold text-slate-700">{{ formatDate(data.date) }}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Vencimiento</dt>
+                <dd class="font-semibold text-slate-700">{{ data.dueDate ? formatDate(data.dueDate) : 'Inmediato' }}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Condición</dt>
+                <dd class="font-semibold capitalize text-slate-700">{{ data.saleType }}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Sucursal</dt>
+                <dd class="font-semibold text-slate-700">{{ data.branchCode || '—' }}</dd>
+              </div>
+              <div v-if="isDelivery" class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Despacho</dt>
+                <dd class="font-semibold text-slate-700">{{ data.deliveryNumber || '—' }} · {{ formatDate(data.deliveryDate) }}</dd>
+              </div>
+              <div v-if="isDelivery && data.deliveredTo" class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Recibido por</dt>
+                <dd class="font-semibold text-slate-700">{{ data.deliveredTo }}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-slate-500">Moneda</dt>
+                <dd class="font-semibold text-slate-700">$ (DOP)</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="mt-8">
+          <div class="flex items-end justify-between gap-4">
+            <h2 class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Detalle de artículos</h2>
+            <span class="text-[10px] text-slate-400">{{ (data.items || []).length }} línea(s)</span>
+          </div>
+          <div class="mt-3 overflow-x-auto">
+            <table class="w-full border-collapse text-left text-[11px]">
+              <thead>
+                <tr class="bg-[#273e50] text-white">
+                  <th class="w-8 px-2 py-2 text-center font-semibold">#</th>
+                  <th class="px-3 py-2 font-semibold">Código</th>
+                  <th class="px-3 py-2 font-semibold">Descripción</th>
+                  <th class="px-3 py-2 text-center font-semibold">U/M</th>
+                  <th class="px-3 py-2 text-right font-semibold">Cant.</th>
+                  <th class="px-3 py-2 text-right font-semibold">Precio</th>
+                  <th class="px-3 py-2 text-right font-semibold">Desc.</th>
+                  <th class="px-3 py-2 font-semibold">Impuesto</th>
+                  <th class="px-3 py-2 text-right font-semibold">Total</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <tr v-for="(item, index) in (data.items || [])" :key="index" class="invoice-print-item-row align-top">
+                  <td class="px-2 py-2.5 text-center text-slate-400">{{ index + 1 }}</td>
+                  <td class="px-3 py-2.5 font-medium text-slate-700">{{ item.code || '—' }}</td>
+                  <td class="px-3 py-2.5 font-medium text-slate-800">{{ item.name || 'Sin descripción' }}</td>
+                  <td class="px-3 py-2.5 text-center text-slate-600">{{ item.uom || '—' }}</td>
+                  <td class="px-3 py-2.5 text-right text-slate-600">{{ formatQty(item.qty) }}</td>
+                  <td class="px-3 py-2.5 text-right text-slate-600">{{ money(item.price) }}</td>
+                  <td class="px-3 py-2.5 text-right text-slate-600">{{ money(item.discount) }}</td>
+                  <td class="px-3 py-2.5 text-slate-600">
+                    <p v-if="item.taxName" class="font-medium text-slate-700">{{ item.taxName }}</p>
+                    <p v-else class="text-slate-400">Sin impuesto</p>
+                    <p v-if="Number(item.taxRate) > 0" class="text-[10px] text-slate-400">{{ money(item.taxAmount) }}</p>
+                  </td>
+                  <td class="px-3 py-2.5 text-right font-semibold text-slate-800">{{ money(item.totalLine) }}</td>
+                </tr>
+                <tr v-if="!(data.items || []).length">
+                  <td colspan="9" class="px-3 py-8 text-center text-slate-400">Esta factura no tiene artículos registrados.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mt-4 flex justify-end">
+          <div class="invoice-print-totals w-full max-w-xs space-y-2 text-[11px]">
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Subtotal</span>
+              <span class="font-semibold">{{ money(data.subtotal) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Descuentos</span>
+              <span class="font-semibold">{{ money(data.discountTotal) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>ITBIS</span>
+              <span class="font-semibold">{{ money(data.taxTotal) }}</span>
+            </div>
+            <div class="flex items-center justify-between rounded-md bg-[#273e50] px-3 py-2 text-sm font-bold text-white">
+              <span>Total general</span>
+              <span>{{ money(data.total) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Pagado</span>
+              <span class="font-semibold">{{ money(data.paidTotal) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Saldo</span>
+              <span class="font-semibold">{{ money(data.balance) }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="(data.payments || []).length" class="mt-6">
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Formas de pago</p>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            <div v-for="payment in data.payments" :key="payment.id" class="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-[11px]">
+              <span class="font-medium text-slate-600">{{ payment.method_name || payment.method_code || 'Pago' }}</span>
+              <span class="font-semibold text-slate-800">{{ money(payment.amount) }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-8 grid gap-6 sm:grid-cols-2">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Observaciones</p>
+            <p class="mt-1.5 whitespace-pre-line text-[10px] leading-relaxed text-slate-500">{{ data.notes || 'Gracias por su compra.' }}</p>
+            <p v-if="data.footer" class="mt-2 whitespace-pre-line text-[10px] leading-relaxed text-slate-500">{{ data.footer }}</p>
+          </div>
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Firmas</p>
+            <div class="mt-8 grid grid-cols-2 gap-6">
+              <div class="text-center">
+                <div class="border-t border-slate-300 pt-1 text-[10px] text-slate-500">Emitido por</div>
+              </div>
+              <div class="text-center">
+                <div class="border-t border-slate-300 pt-1 text-[10px] text-slate-500">Recibido por</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[10px] text-slate-400">
+          <span>JACONT · Documento generado electrónicamente</span>
+          <span>{{ generatedLabel }}</span>
+        </footer>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+
+const props = defineProps<{
+  open: boolean;
+  data: any | null;
+}>();
+
+defineEmits<{ (e: 'close'): void }>();
+
+const companyName = computed(() => props.data?.company?.name || 'JACONT');
+const companyRnc = computed(() => props.data?.company?.rnc || '');
+const companyAddress = computed(() => props.data?.company?.address || '');
+const companyPhone = computed(() => props.data?.company?.phone || '');
+const isDelivery = computed(() => props.data?.docType === 'entrega');
+const documentTitle = computed(() => (isDelivery.value ? 'Factura con Despacho' : 'Factura de Venta'));
+
+const generatedLabel = computed(() => {
+  const date = props.data?.generatedAt instanceof Date ? props.data.generatedAt : new Date();
+  return `Generado el ${new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium', timeStyle: 'short' }).format(date)}`;
+});
+
+function money(value: any) {
+  const amount = Number(value || 0);
+  return `$${amount.toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatQty(value: any) {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount)) return '0';
+  return Number(amount.toFixed(4)).toLocaleString('es-DO');
+}
+
+function formatDate(value: any) {
+  if (!value) return '—';
+  const raw = String(value);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return new Intl.DateTimeFormat('es-DO', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
+}
+
+function printNow() {
+  window.print();
+}
+</script>
+
+<style>
+.invoice-print-sheet {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .invoice-print-root,
+  .invoice-print-root * {
+    visibility: visible !important;
+  }
+
+  .invoice-print-root {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .invoice-print-toolbar {
+    display: none !important;
+  }
+
+  .invoice-print-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .invoice-print-item-row,
+  .invoice-print-totals {
+    break-inside: avoid;
+  }
+}
+</style>
