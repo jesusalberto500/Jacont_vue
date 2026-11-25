@@ -133,3 +133,4 @@ Para garantizar la legibilidad y el aspecto moderno, se utilizan fuentes Sans Se
 - Selector **Almacén destino** en los formularios de creación y edición.
 - Se preselecciona el almacén predeterminado.
 - La tabla y el detalle muestran el almacén asociado.
+- se peude mejorar 

@@ -1,9 +1,10 @@
 # Manual de Diseño UI/UX — JACONT
+
 ## Enfoque CRM moderno aplicado a Compras y Orden de Compra
 
 > **Alcance:** documento de referencia visual y de interacción. No cambia reglas de negocio, endpoints, cálculos ni flujos funcionales. Las mejoras propuestas son de presentación, jerarquía, accesibilidad y consistencia.
 
----
+------------------------------------------------------------------------
 
 ## 1. Resumen ejecutivo
 
@@ -19,12 +20,12 @@ Este manual define:
 - Especificación de la pantalla de Orden de Compra.
 - Especificación de la plantilla de impresión A4 implementada.
 
----
+------------------------------------------------------------------------
 
 ## 2. Diagnóstico de la pantalla actual (Orden de Compra)
 
 | Hallazgo | Impacto | Recomendación |
-| :--- | :--- | :--- |
+|:---|:---|:---|
 | Cuatro acciones de texto por fila (Ver, Imprimir, Cotización, Factura) | Ruido y baja jerarquía; el usuario duda cuál es la acción principal | Dejar 1 acción primaria visible + menú de acciones secundarias |
 | Estado siempre con el mismo color azul | No comunica avance real del documento | Badge semántico por estado (Abierta, Aprobada, Recibida, Anulada) |
 | Sin estados vacíos, de carga o de error | La pantalla parece "rota" si la API no responde | Bloques explícitos para loading, vacío y error |
@@ -35,27 +36,27 @@ Este manual define:
 | Impresión inexistente | El usuario no puede compartir la OC | Plantilla A4 implementada con `window.print()` |
 | Números sin formato tabular | Totales difíciles de comparar | Alineación derecha + cifras tabulares |
 
----
+------------------------------------------------------------------------
 
 ## 3. Principios rectores
 
-1. **Una pantalla, una decisión.** Cada vista debe dejar claro cuál es la siguiente acción del usuario.
-2. **Jerarquía antes que decoración.** El tamaño, el peso y el espacio comunican importancia; no los colores llamativos.
-3. **Consistencia radical.** Un mismo patrón (botón, badge, tabla, formulario) se ve y se comporta igual en todos los módulos.
-4. **Divulgación progresiva.** Mostrar primero lo esencial; el detalle vive en el panel lateral, el expandible o la vista de detalle.
-5. **Feedback inmediato.** Toda acción debe responder: cargando, éxito, error o cambio de estado.
-6. **Densidad controlada.** Mostrar datos suficientes sin convertir la pantalla en una hoja de cálculo.
-7. **Accesibilidad por defecto.** Contraste, foco visible, teclado y nombres accesibles no son extras.
-8. **Impresión como ciudadano de primera.** Un documento imprimible debe verse como un documento, no como una captura de la app.
+1.  **Una pantalla, una decisión.** Cada vista debe dejar claro cuál es la siguiente acción del usuario.
+2.  **Jerarquía antes que decoración.** El tamaño, el peso y el espacio comunican importancia; no los colores llamativos.
+3.  **Consistencia radical.** Un mismo patrón (botón, badge, tabla, formulario) se ve y se comporta igual en todos los módulos.
+4.  **Divulgación progresiva.** Mostrar primero lo esencial; el detalle vive en el panel lateral, el expandible o la vista de detalle.
+5.  **Feedback inmediato.** Toda acción debe responder: cargando, éxito, error o cambio de estado.
+6.  **Densidad controlada.** Mostrar datos suficientes sin convertir la pantalla en una hoja de cálculo.
+7.  **Accesibilidad por defecto.** Contraste, foco visible, teclado y nombres accesibles no son extras.
+8.  **Impresión como ciudadano de primera.** Un documento imprimible debe verse como un documento, no como una captura de la app.
 
----
+------------------------------------------------------------------------
 
 ## 4. Sistema de diseño (tokens)
 
 ### 4.1 Color
 
 | Token | Valor | Uso |
-| :--- | :--- | :--- |
+|:---|:---|:---|
 | `--color-primary` | `#273e50` | Marca, encabezados, barra superior, botón de confirmación |
 | `--color-accent` | `#00e0c7` | Acción principal de creación, focos de marca, detalles |
 | `--color-accent-strong` | `#00b3a0` | Texto/íconos sobre blanco cuando se necesita contraste |
@@ -80,7 +81,7 @@ Este manual define:
 ### 4.2 Tipografía
 
 | Nivel | Tamaño | Peso | Uso |
-| :--- | :--- | :--- | :--- |
+|:---|:---|:---|:---|
 | Título de página | 24 px / 1.3 | 700 | `h1` de la vista |
 | Título de sección | 18 px / 1.4 | 600 | Encabezado de tarjeta o formulario |
 | Subtítulo | 14 px / 1.4 | 600 | Metadatos, etiquetas de tabla |
@@ -101,25 +102,25 @@ Escala base de 4 px: `4, 8, 12, 16, 20, 24, 32, 40, 48, 64`.
 
 ### 4.4 Radios, sombras y movimiento
 
-| Elemento | Radio | Sombra |
-| :--- | :--- | :--- |
-| Botón / input | `6–8 px` | ninguna |
-| Tarjeta | `12 px` | `0 1px 2px rgba(0,0,0,.05)` |
-| Modal / hoja | `16 px` | `0 20px 40px rgba(15,23,42,.18)` |
-| Badge | `999 px` | ninguna |
+| Elemento      | Radio    | Sombra                           |
+|:--------------|:---------|:---------------------------------|
+| Botón / input | `6–8 px` | ninguna                          |
+| Tarjeta       | `12 px`  | `0 1px 2px rgba(0,0,0,.05)`      |
+| Modal / hoja  | `16 px`  | `0 20px 40px rgba(15,23,42,.18)` |
+| Badge         | `999 px` | ninguna                          |
 
 - Transiciones: `150–200 ms`, `ease-out`.
 - Respetar `prefers-reduced-motion`: desactivar animaciones no esenciales.
 - Evitar animaciones de más de 300 ms en acciones frecuentes.
 
----
+------------------------------------------------------------------------
 
 ## 5. Sistema de botones
 
 ### 5.1 Jerarquía
 
 | Variante | Cuándo usarla | Estilo base |
-| :--- | :--- | :--- |
+|:---|:---|:---|
 | **Primario (acento)** | Acción principal de la pantalla: crear, iniciar flujo | Fondo `#00e0c7`, texto `#273e50`, sin borde |
 | **Confirmación (oscuro)** | Guardar/actualizar dentro de un formulario | Fondo `#273e50`, texto blanco |
 | **Secundario** | Acción alternativa: imprimir, exportar, cancelar | Fondo blanco, borde `#d1d5db`, texto `#374151` |
@@ -131,18 +132,18 @@ Escala base de 4 px: `4, 8, 12, 16, 20, 24, 32, 40, 48, 64`.
 
 ### 5.2 Tamaños
 
-| Tamaño | Alto | Padding X | Tipografía | Uso |
-| :--- | :--- | :--- | :--- | :--- |
-| `sm` | 32 px | 12 px | 12–13 px | Filas de tabla, badges accionables |
-| `md` | 40 px | 16 px | 14 px | Estándar de la app |
-| `lg` | 48 px | 20 px | 15–16 px | Cabecera de página, formularios móviles |
+| Tamaño | Alto  | Padding X | Tipografía | Uso                                     |
+|:-------|:------|:----------|:-----------|:----------------------------------------|
+| `sm`   | 32 px | 12 px     | 12–13 px   | Filas de tabla, badges accionables      |
+| `md`   | 40 px | 16 px     | 14 px      | Estándar de la app                      |
+| `lg`   | 48 px | 20 px     | 15–16 px   | Cabecera de página, formularios móviles |
 
 En móvil, el área táctil mínima debe ser **44 × 44 px**.
 
 ### 5.3 Estados obligatorios
 
 | Estado | Comportamiento |
-| :--- | :--- |
+|:---|:---|
 | Default | Color base |
 | Hover | Oscurecer 8–10 % o fondo gris suave; nunca cambiar de familia de color |
 | Active | Oscurecer un paso más o `scale(.98)` sutil |
@@ -163,14 +164,14 @@ En móvil, el área táctil mínima debe ser **44 × 44 px**.
 
 Patrón recomendado:
 
-1. **Acción primaria visible** (ej. "Ver detalles" o el nombre del registro como enlace).
-2. **Menú de acciones** (⋯) para el resto: Imprimir, Cotización, Factura, Duplicar, Anular.
-3. **Nunca** más de 2–3 controles visibles por fila.
-4. Toda acción debe identificar el registro en su nombre accesible: `aria-label="Acciones para OC-0012"`.
+1.  **Acción primaria visible** (ej. "Ver detalles" o el nombre del registro como enlace).
+2.  **Menú de acciones** (⋯) para el resto: Imprimir, Cotización, Factura, Duplicar, Anular.
+3.  **Nunca** más de 2–3 controles visibles por fila.
+4.  Toda acción debe identificar el registro en su nombre accesible: `aria-label="Acciones para OC-0012"`.
 
 > En la implementación actual se conservaron las acciones existentes y se añadió **Imprimir** como acción adicional, sin retirar ninguna funcionalidad.
 
----
+------------------------------------------------------------------------
 
 ## 6. Formularios
 
@@ -184,14 +185,14 @@ Patrón recomendado:
 - Confirmar antes de descartar cambios sin guardar.
 - En tablas editables, validar en la celda y no solo al enviar.
 
----
+------------------------------------------------------------------------
 
 ## 7. Tablas de datos
 
 ### 7.1 Estructura
 
 | Parte | Regla |
-| :--- | :--- |
+|:---|:---|
 | Título | Nombre del dataset + ventana de tiempo o filtro activo |
 | Toolbar | Búsqueda, filtros, exportar y acciones masivas en una sola línea |
 | Encabezado | `th scope="col"`, texto en sentence case, unidades visibles |
@@ -213,13 +214,13 @@ Patrón recomendado:
 
 ### 7.3 Densidad
 
-| Modo | Altura | Uso |
-| :--- | :--- | :--- |
-| Compacto | 32–36 px | Monitoreo, muchas filas |
-| Cómodo | 40–48 px | Administración general (recomendado) |
-| Táctil | 48–56 px | Móvil/tablet |
+| Modo     | Altura   | Uso                                  |
+|:---------|:---------|:-------------------------------------|
+| Compacto | 32–36 px | Monitoreo, muchas filas              |
+| Cómodo   | 40–48 px | Administración general (recomendado) |
+| Táctil   | 48–56 px | Móvil/tablet                         |
 
----
+------------------------------------------------------------------------
 
 ## 8. Navegación y layout
 
@@ -231,12 +232,12 @@ Patrón recomendado:
 - Mantener la posición de la lista al volver del detalle.
 - En móvil, priorizar acciones principales y usar tarjetas en lugar de tablas densas.
 
----
+------------------------------------------------------------------------
 
 ## 9. Estados y feedback
 
 | Estado | Regla visual |
-| :--- | :--- |
+|:---|:---|
 | Cargando | Skeletons o spinner centrado; nunca pantalla en blanco |
 | Vacío inicial | Ilustración/ícono + explicación + acción "Crear" |
 | Sin resultados | Mensaje específico + botón "Limpiar filtros" |
@@ -251,7 +252,7 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 - "OC-0012 eliminada. Deshacer" (solo si es reversible).
 - "Guardando cambios…"
 
----
+------------------------------------------------------------------------
 
 ## 10. Accesibilidad (WCAG 2.2 AA)
 
@@ -268,7 +269,7 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 - Áreas táctiles mínimas de 44 × 44 px.
 - Texto ampliable al 200 % sin pérdida de contenido.
 
----
+------------------------------------------------------------------------
 
 ## 11. Aplicación a la Orden de Compra
 
@@ -280,12 +281,12 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 - Columnas recomendadas: **OC #, Proveedor, Fecha, Total, Estado, Acciones**.
 - Estado con badge semántico:
 
-| Estado | Estilo |
-| :--- | :--- |
-| Abierta | Azul suave + punto azul |
+| Estado   | Estilo                          |
+|:---------|:--------------------------------|
+| Abierta  | Azul suave + punto azul         |
 | Aprobada | Turquesa suave + punto turquesa |
-| Recibida | Verde suave + punto verde |
-| Anulada | Rojo suave + punto rojo |
+| Recibida | Verde suave + punto verde       |
+| Anulada  | Rojo suave + punto rojo         |
 
 - Acciones: **Ver detalles** (primaria) + menú (Imprimir, Cotización, Factura).
 - Totales con `tabular-nums` y dos decimales.
@@ -307,14 +308,14 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 - Validar proveedor y al menos un artículo con cantidad/precio mayor a cero.
 - Confirmar al cancelar si hay cambios sin guardar.
 
----
+------------------------------------------------------------------------
 
 ## 12. Plantilla de impresión de Orden de Compra
 
 ### 12.1 Especificación
 
 | Aspecto | Definición |
-| :--- | :--- |
+|:---|:---|
 | Formato | A4 vertical |
 | Márgenes | 12 mm |
 | Fuente | Inter / system sans |
@@ -325,15 +326,15 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 
 ### 12.2 Bloques del documento
 
-1. **Encabezado:** marca JACONT, título "Orden de Compra", número `OC-####` y badge de estado.
-2. **Proveedor:** nombre, RNC, contacto, teléfono, email y dirección.
-3. **Metadatos:** fecha de emisión, estado, condiciones de pago, moneda y número de líneas.
-4. **Detalle de artículos:** #, código, descripción, U/M, cantidad, precio unitario y total.
-   - Si hay factor de conversión, se muestra como nota secundaria.
-5. **Totales:** subtotal y total general destacado.
-6. **Observaciones:** condiciones estándar de confirmación de disponibilidad, precio y entrega.
-7. **Firmas:** elaborado por y autorizado por.
-8. **Pie:** leyenda de documento generado electrónicamente + fecha/hora de generación.
+1.  **Encabezado:** marca JACONT, título "Orden de Compra", número `OC-####` y badge de estado.
+2.  **Proveedor:** nombre, RNC, contacto, teléfono, email y dirección.
+3.  **Metadatos:** fecha de emisión, estado, condiciones de pago, moneda y número de líneas.
+4.  **Detalle de artículos:** #, código, descripción, U/M, cantidad, precio unitario y total.
+    - Si hay factor de conversión, se muestra como nota secundaria.
+5.  **Totales:** subtotal y total general destacado.
+6.  **Observaciones:** condiciones estándar de confirmación de disponibilidad, precio y entrega.
+7.  **Firmas:** elaborado por y autorizado por.
+8.  **Pie:** leyenda de documento generado electrónicamente + fecha/hora de generación.
 
 ### 12.3 Reglas de impresión
 
@@ -347,20 +348,20 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 
 ### 12.4 Flujo de uso implementado
 
-1. El usuario pulsa **Imprimir** en la lista o en el detalle.
-2. Se abre una vista previa A4 con barra de acciones.
-3. Pulsa **Imprimir / Guardar PDF**.
-4. El navegador abre el diálogo de impresión; puede imprimir o guardar como PDF.
-5. **Cerrar** vuelve a la pantalla sin modificar la orden.
+1.  El usuario pulsa **Imprimir** en la lista o en el detalle.
+2.  Se abre una vista previa A4 con barra de acciones.
+3.  Pulsa **Imprimir / Guardar PDF**.
+4.  El navegador abre el diálogo de impresión; puede imprimir o guardar como PDF.
+5.  **Cerrar** vuelve a la pantalla sin modificar la orden.
 
 > La implementación es aditiva: no altera el guardado, la búsqueda de artículos, las conversiones de unidad, los totales ni los botones de Cotización/Factura existentes.
 
----
+------------------------------------------------------------------------
 
 ## 13. Microcopy recomendado
 
 | Contexto | Texto |
-| :--- | :--- |
+|:---|:---|
 | Acción principal de lista | Nueva orden |
 | Guardar formulario | Guardar orden / Actualizar orden |
 | Imprimir | Imprimir orden |
@@ -370,7 +371,7 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 | Error de carga | No se pudieron cargar las órdenes. Reintentar. |
 | Confirmación destructiva | ¿Anular la OC-0012? Esta acción no se puede deshacer. |
 
----
+------------------------------------------------------------------------
 
 ## 14. Checklist de implementación
 
@@ -388,7 +389,7 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 - [ ] Definir tokens en `tailwind.config.js` o variables CSS.
 - [ ] Probar con teclado, lector de pantalla y zoom al 200 %.
 
----
+------------------------------------------------------------------------
 
 ## 15. Fuentes y referencias consultadas
 
@@ -402,6 +403,6 @@ Microcopy: claro, en español, sin jerga técnica. Ejemplos:
 - Salesforce Help — *Design Accessible CRM Analytics Dashboards*.
 - WebAIM Contrast Checker — verificación de contraste.
 
----
+------------------------------------------------------------------------
 
 **Mantenimiento:** este documento es la referencia de diseño para nuevos módulos. Cualquier componente nuevo debe reutilizar los tokens, botones y patrones aquí definidos antes de introducir variantes propias.
