@@ -84,6 +84,13 @@
                       {{ expandedPaymentId === payment.id ? 'Ocultar desglose' : 'Ver desglose' }}
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" @click="openPayment(payment.id)">Ver</button>
+                    <button
+                      v-if="payment.status !== 'Anulada'"
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      :disabled="voiding"
+                      @click="voidPayment(payment)"
+                    >Anular</button>
                   </div>
                 </td>
               </tr>
@@ -164,6 +171,16 @@
         </table>
       </div>
     </section>
+
+    <ReasonModal
+      :open="!!voidTarget"
+      title="Anular recibo de ingreso"
+      :message="`El recibo ${voidTarget?.receipt_number || `#${voidTarget?.id || ''}`} quedará oculto, se revertirán sus aplicaciones y se conservará el historial.`"
+      confirm-label="Anular recibo"
+      :busy="voiding"
+      @cancel="voidTarget = null"
+      @confirm="confirmVoid"
+    />
   </div>
 </template>
 
@@ -175,6 +192,7 @@ import { notify } from '../../composables/useToast';
 import PageHeader from '../../components/PageHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
+import ReasonModal from '../../components/ReasonModal.vue';
 import type { CustomerPayment } from '../../types';
 
 const router = useRouter();
@@ -187,6 +205,8 @@ const paymentDetailCache = new Map<number, CustomerPayment>();
 const search = ref('');
 const from = ref('');
 const to = ref('');
+const voidTarget = ref<CustomerPayment | null>(null);
+const voiding = ref(false);
 const hasFilters = computed(() => Boolean(search.value.trim() || from.value || to.value));
 
 function money(value: unknown) {
@@ -264,6 +284,27 @@ async function loadPayments() {
     notify(error.message || 'No se pudieron cargar los recibos de ingreso', 'error');
   } finally {
     paymentsLoading.value = false;
+  }
+}
+
+function voidPayment(payment: CustomerPayment) {
+  voidTarget.value = payment;
+}
+
+async function confirmVoid(reason: string) {
+  const target = voidTarget.value;
+  if (!target) return;
+  voiding.value = true;
+  try {
+    await api.post(`/customer-payments/${target.id}/void`, { reason });
+    voidTarget.value = null;
+    paymentDetailCache.delete(target.id);
+    notify('Recibo anulado y ocultado correctamente.', 'success');
+    await loadPayments();
+  } catch (error: any) {
+    notify(error.message || 'No se pudo anular el recibo', 'error');
+  } finally {
+    voiding.value = false;
   }
 }
 

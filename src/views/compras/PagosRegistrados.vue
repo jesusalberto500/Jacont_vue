@@ -53,13 +53,14 @@
               <th class="text-right">Formas de pago</th>
               <th class="text-right">Total</th>
               <th class="text-right">Aplicado</th>
+              <th>Estado</th>
               <th class="text-right">Ver</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-if="paymentsLoading"><td colspan="7" class="empty-row">Cargando pagos...</td></tr>
+            <tr v-if="paymentsLoading"><td colspan="8" class="empty-row">Cargando pagos...</td></tr>
             <tr v-else-if="!payments.length">
-              <td colspan="7" class="p-0">
+              <td colspan="8" class="p-0">
                 <EmptyState
                   :title="hasFilters ? 'Sin resultados' : 'Sin pagos registrados'"
                   :description="hasFilters
@@ -76,17 +77,25 @@
                 <td class="text-right">{{ payment.line_count || (payment.lines || []).length }}</td>
                 <td class="text-right font-medium">{{ money(payment.total_amount) }}</td>
                 <td class="text-right font-medium text-emerald-700">{{ money(payment.applied_total) }}</td>
+                <td><StatusBadge :status="payment.status" /></td>
                 <td class="text-right">
                   <div class="flex justify-end gap-1">
                     <button type="button" class="btn btn-ghost btn-sm" @click="togglePaymentDetail(payment)">
                       {{ expandedPaymentId === payment.id ? 'Ocultar desglose' : 'Ver desglose' }}
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" @click="openPayment(payment.id)">Ver</button>
+                    <button
+                      v-if="payment.status !== 'Anulada'"
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      :disabled="voiding"
+                      @click="voidPayment(payment)"
+                    >Anular</button>
                   </div>
                 </td>
               </tr>
               <tr v-if="expandedPaymentId === payment.id" class="bg-slate-50">
-                <td colspan="7" class="px-4 py-3">
+                <td colspan="8" class="px-4 py-3">
                   <div v-if="paymentDetailLoading" class="text-sm text-slate-500">Cargando desglose del pago...</div>
                   <div v-else-if="paymentDetail" class="space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -165,6 +174,16 @@
         </table>
       </div>
     </section>
+
+    <ReasonModal
+      :open="!!voidTarget"
+      title="Anular pago"
+      :message="`El pago ${voidTarget?.payment_number || `#${voidTarget?.id || ''}`} quedará oculto, se revertirán sus aplicaciones y se conservará el historial.`"
+      confirm-label="Anular pago"
+      :busy="voiding"
+      @cancel="voidTarget = null"
+      @confirm="confirmVoid"
+    />
   </div>
 </template>
 
@@ -176,6 +195,7 @@ import { notify } from '../../composables/useToast';
 import PageHeader from '../../components/PageHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
+import ReasonModal from '../../components/ReasonModal.vue';
 import type { SupplierPayment } from '../../types';
 
 const router = useRouter();
@@ -188,6 +208,8 @@ const paymentDetailCache = new Map<number, SupplierPayment>();
 const search = ref('');
 const from = ref('');
 const to = ref('');
+const voidTarget = ref<SupplierPayment | null>(null);
+const voiding = ref(false);
 const hasFilters = computed(() => Boolean(search.value.trim() || from.value || to.value));
 
 function money(value: unknown) {
@@ -276,6 +298,27 @@ async function loadPayments() {
     notify(error.message || 'No se pudieron cargar los pagos registrados', 'error');
   } finally {
     paymentsLoading.value = false;
+  }
+}
+
+function voidPayment(payment: SupplierPayment) {
+  voidTarget.value = payment;
+}
+
+async function confirmVoid(reason: string) {
+  const target = voidTarget.value;
+  if (!target) return;
+  voiding.value = true;
+  try {
+    await api.post(`/supplier-payments/${target.id}/void`, { reason });
+    voidTarget.value = null;
+    paymentDetailCache.delete(target.id);
+    notify('Pago anulado y ocultado correctamente.', 'success');
+    await loadPayments();
+  } catch (error: any) {
+    notify(error.message || 'No se pudo anular el pago', 'error');
+  } finally {
+    voiding.value = false;
   }
 }
 

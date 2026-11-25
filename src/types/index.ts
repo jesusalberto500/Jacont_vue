@@ -315,6 +315,9 @@ export interface PurchaseInvoice {
   items?: PurchaseInvoiceItem[];
   related_receipts?: RelatedReceipt[];
   payments?: SupplierPaymentLine[];
+  is_active?: number | boolean;
+  void_reason?: string | null;
+  voided_at?: string | null;
 }
 
 export interface GoodsReceiptItem {
@@ -671,6 +674,9 @@ export interface CustomerPayment {
   line_total?: number;
   applied_total?: number;
   lines?: CustomerPaymentLine[];
+  is_active?: number | boolean;
+  void_reason?: string | null;
+  voided_at?: string | null;
   allocations?: Array<{
     id?: number;
     sales_invoice_id: number;
@@ -720,6 +726,9 @@ export interface SupplierPayment {
   line_total?: number;
   applied_total?: number;
   lines?: SupplierPaymentLine[];
+  is_active?: number | boolean;
+  void_reason?: string | null;
+  voided_at?: string | null;
   allocations?: Array<{
     id?: number;
     purchase_invoice_id: number;
@@ -1077,6 +1086,14 @@ export interface AccountingPeriod {
   status: string;
   is_active: number;
   closed_at?: string | null;
+}
+
+export interface AccountingPeriodStats extends AccountingPeriod {
+  journal_entries: number;
+  sales_invoices: number;
+  purchase_invoices: number;
+  customer_payments: number;
+  supplier_payments: number;
 }
 
 export interface JournalEntryLine {

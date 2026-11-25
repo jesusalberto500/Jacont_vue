@@ -9,7 +9,19 @@
           Actualizar
         </button>
         <button type="button" class="btn btn-secondary" @click="back">Volver</button>
-        <button v-if="view === 'details'" type="button" class="btn btn-primary" @click="editPayment">Editar pago</button>
+        <button
+          v-if="view === 'details' && selectedPayment?.status !== 'Anulada'"
+          type="button"
+          class="btn btn-primary"
+          @click="editPayment"
+        >Editar pago</button>
+        <button
+          v-if="view === 'details' && selectedPayment?.status !== 'Anulada'"
+          type="button"
+          class="btn btn-danger"
+          :disabled="voiding"
+          @click="voidPayment"
+        >Anular pago</button>
         <button v-if="!readonly" type="submit" form="payment-form" class="btn btn-accent" :disabled="saving">
           {{ saving ? 'Guardando...' : view === 'edit' ? 'Actualizar documento' : 'Guardar documento' }}
         </button>
@@ -284,6 +296,16 @@
         </table>
       </div>
     </DocumentRelationsTabs>
+
+    <ReasonModal
+      :open="!!voidTarget"
+      title="Anular pago"
+      :message="`El pago ${voidTarget?.payment_number || `#${voidTarget?.id || ''}`} quedará oculto, se revertirán sus aplicaciones y se conservará el historial.`"
+      confirm-label="Anular pago"
+      :busy="voiding"
+      @cancel="cancelVoid"
+      @confirm="confirmVoid"
+    />
   </div>
 </template>
 
@@ -295,6 +317,7 @@ import { notify } from '../../composables/useToast';
 import PageHeader from '../../components/PageHeader.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import DocumentRelationsTabs from '../../components/accounting/DocumentRelationsTabs.vue';
+import ReasonModal from '../../components/ReasonModal.vue';
 import type {
   BankAccount,
   CashSession,
@@ -338,6 +361,8 @@ const queueIndex = ref(0);
 const selectedIds = ref<number[]>(queryInvoiceIds());
 const form = ref(createForm());
 const selectedPayment = ref<SupplierPayment | null>(null);
+const voidTarget = ref<SupplierPayment | null>(null);
+const voiding = ref(false);
 
 function createForm() {
   return {
@@ -664,6 +689,30 @@ async function refreshDocument() {
     notify(refreshError.message || 'No se pudo actualizar el comprobante', 'error');
   } finally {
     loading.value = false;
+  }
+}
+
+function voidPayment() {
+  if (selectedPayment.value) voidTarget.value = selectedPayment.value;
+}
+
+function cancelVoid() {
+  voidTarget.value = null;
+}
+
+async function confirmVoid(reason: string) {
+  const target = voidTarget.value;
+  if (!target) return;
+  voiding.value = true;
+  try {
+    await api.post(`/supplier-payments/${target.id}/void`, { reason });
+    voidTarget.value = null;
+    notify('Pago anulado y ocultado correctamente.', 'success');
+    await refreshDocument();
+  } catch (error: any) {
+    notify(error.message || 'No se pudo anular el pago', 'error');
+  } finally {
+    voiding.value = false;
   }
 }
 

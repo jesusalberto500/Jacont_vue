@@ -25,9 +25,15 @@
         <div class="lg:col-span-3">
           <span class="label">Períodos rápidos</span>
           <div class="mt-1 flex flex-wrap gap-2">
-            <button type="button" class="btn btn-secondary btn-sm" @click="setPeriod('2026-06-01', '2026-06-30')">Junio 2026</button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="setPeriod('2026-07-01', '2026-07-31')">Julio 2026</button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="setPeriod('2026-06-01', '2026-07-31')">Junio–Julio</button>
+            <button
+              v-for="year in reportYears"
+              :key="year"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="setPeriod(`${year}-01-01`, `${year}-12-31`)"
+            >
+              Ejercicio {{ year }}
+            </button>
             <button type="button" class="btn btn-secondary btn-sm" @click="setPeriod('', '')">Todos</button>
           </div>
         </div>
@@ -331,8 +337,13 @@ const reportCards: ReportCard[] = [
   { key: 'journal', title: 'Libro diario', subtitle: 'Asientos contabilizados por fecha' }
 ];
 
-const from = ref('2026-06-01');
-const to = ref('2026-07-31');
+const reportYears = (() => {
+  const current = new Date().getFullYear();
+  return [current - 1, current, current + 1];
+})();
+
+const from = ref(`${new Date().getFullYear()}-01-01`);
+const to = ref(`${new Date().getFullYear()}-12-31`);
 const loading = ref(false);
 const activeReport = ref<ReportKey>('results');
 const data = ref<Record<DataKey, any[]>>({

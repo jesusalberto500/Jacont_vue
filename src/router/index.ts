@@ -160,13 +160,18 @@ const routes: RouteRecordRaw[] = [
     name: 'PlanCuentas',
     component: () => import('../views/contabilidad/PlanCuentas.vue')
   },
-  {
-    path: '/contabilidad/cuentas-por-modulo',
-    name: 'CuentasPorModulo',
-    component: () => import('../views/contabilidad/CuentasPorModulo.vue')
-  },
-  {
-    path: '/contabilidad/asientos',
+{
+  path: '/contabilidad/cuentas-por-modulo',
+  name: 'CuentasPorModulo',
+  component: () => import('../views/contabilidad/CuentasPorModulo.vue')
+},
+{
+  path: '/contabilidad/periodos',
+  name: 'PeriodosContables',
+  component: () => import('../views/contabilidad/Periodos.vue')
+},
+{
+  path: '/contabilidad/asientos',
     name: 'AsientosContables',
     component: () => import('../views/contabilidad/AsientosContables.vue')
   },

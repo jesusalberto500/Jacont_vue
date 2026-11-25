@@ -9,7 +9,19 @@
           Actualizar
         </button>
         <button type="button" class="btn btn-secondary" @click="back">Volver</button>
-        <button v-if="view === 'details'" type="button" class="btn btn-primary" @click="editPayment">Editar cobro</button>
+        <button
+          v-if="view === 'details' && selectedPayment?.status !== 'Anulada'"
+          type="button"
+          class="btn btn-primary"
+          @click="editPayment"
+        >Editar cobro</button>
+        <button
+          v-if="view === 'details' && selectedPayment?.status !== 'Anulada'"
+          type="button"
+          class="btn btn-danger"
+          :disabled="voiding"
+          @click="voidPayment"
+        >Anular cobro</button>
         <button v-if="!readonly" type="submit" form="payment-form" class="btn btn-accent" :disabled="saving">
           {{ saving ? 'Guardando...' : view === 'edit' ? 'Actualizar documento' : 'Guardar documento' }}
         </button>
@@ -275,6 +287,16 @@
         </table>
       </div>
     </DocumentRelationsTabs>
+
+    <ReasonModal
+      :open="!!voidTarget"
+      title="Anular recibo de ingreso"
+      :message="`El recibo ${voidTarget?.receipt_number || `#${voidTarget?.id || ''}`} quedará oculto, se revertirán sus aplicaciones y se conservará el historial.`"
+      confirm-label="Anular recibo"
+      :busy="voiding"
+      @cancel="cancelVoid"
+      @confirm="confirmVoid"
+    />
   </div>
 </template>
 
@@ -286,6 +308,7 @@ import { notify } from '../../composables/useToast';
 import PageHeader from '../../components/PageHeader.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import DocumentRelationsTabs from '../../components/accounting/DocumentRelationsTabs.vue';
+import ReasonModal from '../../components/ReasonModal.vue';
 import type {
   BankAccount,
   CashSession,
@@ -335,6 +358,8 @@ const openInvoices = ref<SaleInvoice[]>([]);
 const selectedIds = ref<number[]>(queryInvoiceIds());
 const form = ref(createForm());
 const selectedPayment = ref<CustomerPayment | null>(null);
+const voidTarget = ref<CustomerPayment | null>(null);
+const voiding = ref(false);
 
 function createForm() {
   return {
@@ -702,6 +727,30 @@ async function refreshDocument() {
     notify(refreshError.message || 'No se pudo actualizar el recibo', 'error');
   } finally {
     loading.value = false;
+  }
+}
+
+function voidPayment() {
+  if (selectedPayment.value) voidTarget.value = selectedPayment.value;
+}
+
+function cancelVoid() {
+  voidTarget.value = null;
+}
+
+async function confirmVoid(reason: string) {
+  const target = voidTarget.value;
+  if (!target) return;
+  voiding.value = true;
+  try {
+    await api.post(`/customer-payments/${target.id}/void`, { reason });
+    voidTarget.value = null;
+    notify('Recibo anulado y ocultado correctamente.', 'success');
+    await refreshDocument();
+  } catch (error: any) {
+    notify(error.message || 'No se pudo anular el recibo', 'error');
+  } finally {
+    voiding.value = false;
   }
 }
 

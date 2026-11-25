@@ -37,7 +37,19 @@
           >
             {{ receiving ? 'Creando recepción…' : 'Recibir mercancía' }}
           </button>
-          <button v-if="view === 'details'" type="button" class="btn btn-primary" @click="editInvoice()">Editar factura</button>
+          <button
+            v-if="view === 'details' && selectedInvoice?.status !== 'Anulada'"
+            type="button"
+            class="btn btn-primary"
+            @click="editInvoice()"
+          >Editar factura</button>
+          <button
+            v-if="view === 'details' && selectedInvoice?.status !== 'Anulada'"
+            type="button"
+            class="btn btn-danger"
+            :disabled="voiding"
+            @click="voidInvoice(selectedInvoice)"
+          >Anular factura</button>
           <button v-if="view === 'create' || view === 'edit'" type="submit" form="invoice-form" class="btn btn-primary" :disabled="saving">
             {{ saving ? 'Guardando…' : view === 'edit' ? 'Actualizar factura' : 'Guardar factura' }}
           </button>
@@ -163,7 +175,19 @@
                         @click="receiveGoods(invoice)"
                       >Recibir</button>
                       <button type="button" class="btn btn-ghost btn-sm" @click="openPrint(invoice)">Imprimir</button>
-                      <button type="button" class="btn btn-ghost btn-sm" @click="editInvoice(invoice)">Editar</button>
+                      <button
+                        v-if="invoice.status !== 'Anulada'"
+                        type="button"
+                        class="btn btn-danger btn-sm"
+                        :disabled="voiding"
+                        @click="voidInvoice(invoice)"
+                      >Anular</button>
+                      <button
+                        v-if="invoice.status !== 'Anulada'"
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        @click="editInvoice(invoice)"
+                      >Editar</button>
                     </div>
                   </td>
                 </tr>
@@ -470,6 +494,15 @@
     </template>
 
     <FacturaCompraPrint :open="!!printData" :data="printData" @close="printData = null" />
+    <ReasonModal
+      :open="!!voidTarget"
+      title="Anular factura"
+      :message="`La factura ${voidTarget?.invoice_number || `#${voidTarget?.id || ''}`} quedará oculta y su historial se conservará.`"
+      confirm-label="Anular factura"
+      :busy="voiding"
+      @cancel="voidTarget = null"
+      @confirm="confirmVoid"
+    />
   </div>
 </template>
 
@@ -487,6 +520,7 @@ import TaxSearchInput from '../../components/TaxSearchInput.vue';
 import AccountSelect from '../../components/accounting/AccountSelect.vue';
 import FacturaCompraPrint from './FacturaCompraPrint.vue';
 import DocumentRelationsTabs from '../../components/accounting/DocumentRelationsTabs.vue';
+import ReasonModal from '../../components/ReasonModal.vue';
 
 type View = 'list' | 'create' | 'edit' | 'details';
 
@@ -533,6 +567,8 @@ const saving = ref(false);
 const formError = ref('');
 const listSearch = ref('');
 const statusFilter = ref('');
+const voidTarget = ref<PurchaseInvoice | null>(null);
+const voiding = ref(false);
 let itemKey = 0;
 
 const form = ref(createEmptyForm());
@@ -951,6 +987,31 @@ async function handleSave() {
     notify(formError.value, 'error');
   } finally {
     saving.value = false;
+  }
+}
+
+function voidInvoice(invoice: PurchaseInvoice | null) {
+  if (invoice) voidTarget.value = invoice;
+}
+
+async function confirmVoid(reason: string) {
+  const target = voidTarget.value;
+  if (!target) return;
+  voiding.value = true;
+  try {
+    await api.post(`/purchase-invoices/${target.id}/void`, { reason });
+    voidTarget.value = null;
+    notify('Factura anulada y ocultada correctamente.', 'success');
+    await loadInvoices();
+    if (view.value === 'details' && selectedInvoice.value?.id === target.id) {
+      const refreshed = await api.get<PurchaseInvoice>(`/purchase-invoices/${target.id}`);
+      selectedInvoice.value = refreshed;
+      form.value.status = refreshed.status;
+    }
+  } catch (error: any) {
+    notify(error.message || 'No se pudo anular la factura', 'error');
+  } finally {
+    voiding.value = false;
   }
 }
 

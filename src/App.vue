@@ -156,9 +156,10 @@ const menu = [
     label: 'Contabilidad',
     icon: 'M3 6h18M3 10h18M3 14h18M5 18h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2zm4-8h6m-6 4h10',
     items: [
-      { label: 'Plan de cuentas', to: '/contabilidad/plan-cuentas' },
-      { label: 'Cuentas por módulo', to: '/contabilidad/cuentas-por-modulo' },
-      { label: 'Asientos contables', to: '/contabilidad/asientos' },
+    { label: 'Plan de cuentas', to: '/contabilidad/plan-cuentas' },
+    { label: 'Cuentas por módulo', to: '/contabilidad/cuentas-por-modulo' },
+    { label: 'Períodos contables', to: '/contabilidad/periodos' },
+    { label: 'Asientos contables', to: '/contabilidad/asientos' },
       { label: 'Movimientos contables', to: '/contabilidad/movimientos' },
       { label: 'Reportes contables', to: '/contabilidad/reportes' }
     ]
