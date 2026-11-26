@@ -260,7 +260,7 @@
             </div>
           </section>
 
-          <section class="card overflow-visible">
+          <section class="card overflow-hidden">
             <div class="flex items-center justify-between border-b border-slate-200 p-4">
               <div>
                 <h2 class="section-title">Detalle de compra</h2>
@@ -271,8 +271,8 @@
               <button v-if="!readonly" type="button" class="btn btn-secondary btn-sm" @click="addItem">+ Agregar línea</button>
             </div>
 
-            <div class="overflow-visible">
-              <table class="w-full min-w-[1360px] text-left">
+            <div class="invoice-lines-scroll max-h-[70vh] overflow-auto overscroll-contain">
+              <table class="invoice-lines-table w-full min-w-[1360px] text-left">
                 <thead class="bg-slate-50">
                   <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     <th v-if="!isGastoView" class="w-32 px-3 py-3">Código</th>
@@ -294,13 +294,13 @@
                     </td>
                     <td class="px-3 py-2">
                       <input
-                        v-if="isGastoView && !readonly"
+                        v-if="!isMercanciaView && !readonly"
                         v-model="item.description"
                         type="text"
                         class="input"
                         placeholder="Concepto (servicio, alquiler, luz, etc.)"
                       />
-                      <input v-else-if="isGastoView" :value="item.product" type="text" class="input bg-slate-50" readonly />
+                      <input v-else-if="!isMercanciaView" :value="item.product || item.description" type="text" class="input bg-slate-50" readonly />
                       <ArticleSearchInput
                         v-else-if="!readonly"
                         v-model="item.search"
@@ -312,7 +312,7 @@
                     </td>
                     <td class="px-3 py-2">
                       <input
-                        v-if="isGastoView"
+                        v-if="!isMercanciaView"
                         v-model="item.uom"
                         type="text"
                         class="input"
@@ -350,10 +350,9 @@
                         v-model="item.expenseAccountId"
                         :disabled="readonly || saving"
                         :postable="true"
-                        account-type="expense"
                         :searchable="false"
                         allow-create
-                        placeholder="Cuenta de gasto"
+                        placeholder="Cuenta contable"
                       />
                     </td>
                     <td class="px-3 py-2">
@@ -385,7 +384,7 @@
                     </td>
                   </tr>
                   <tr v-if="!form.items.length">
-                    <td :colspan="readonly ? 8 : 9" class="empty-row">Agrega al menos un artículo a la factura.</td>
+                    <td :colspan="lineColspan" class="empty-row">Agrega al menos un artículo a la factura.</td>
                   </tr>
                 </tbody>
               </table>
@@ -578,6 +577,7 @@ const discountAmount = computed(() => form.value.items.reduce((total, item) => t
 const grossAmount = computed(() => form.value.items.reduce((total, item) => total + lineGross(item), 0));
 const baseAmount = computed(() => form.value.items.reduce((total, item) => total + lineSubtotal(item), 0));
 const taxAmount = computed(() => form.value.items.reduce((total, item) => total + lineTax(item), 0));
+const lineColspan = computed(() => 8 + (isGastoView.value ? 0 : 1) + (isMercanciaView.value ? 0 : 1) + (readonly.value ? 0 : 1));
 const totalAmount = computed(() => baseAmount.value + taxAmount.value + Number(form.value.additionalCosts || 0));
 
 const headerTitle = computed(() => {
@@ -590,9 +590,9 @@ const headerTitle = computed(() => {
 
 const headerSubtitle = computed(() => {
   if (view.value === 'list') {
-    if (isGastoView.value) return 'Registra facturas de gastos de proveedores (servicios, servicios públicos, etc.).';
-    if (isFacturaView.value) return 'Facturas de compra de proveedores, sin generación de recepción de mercancía.';
-    return 'Registra facturas de proveedores y su relación con las órdenes de compra.';
+    if (isGastoView.value) return 'Registra facturas de gastos de proveedores (servicios, servicios públicos, etc.) con cuenta contable por concepto.';
+    if (isFacturaView.value) return 'Facturas de compra de proveedores, sin recepción de mercancía, con cuenta contable por línea.';
+    return 'Compras de mercancía: el asiento usa Mercancía en tránsito contra Cuentas por pagar; no se selecciona cuenta de gasto por línea.';
   }
   if (view.value === 'details') return 'Consulta los montos, impuestos y líneas registradas.';
   return 'Completa los datos fiscales del proveedor y el detalle de la compra.';
@@ -813,6 +813,10 @@ function addItem() {
 }
 
 function removeItem(index: number) {
+  if (form.value.items.length <= 1) {
+    notify('La factura debe conservar al menos una línea.', 'warning');
+    return;
+  }
   form.value.items.splice(index, 1);
 }
 
@@ -911,7 +915,7 @@ function validateForm() {
     (item) => item.code || item.articleId || item.description.trim()
   );
   if (!validItems.length) {
-    return isGastoView.value ? 'Agrega al menos un concepto de gasto.' : 'Agrega al menos un artículo.';
+    return isMercanciaView.value ? 'Agrega al menos un artículo.' : 'Agrega al menos un concepto o artículo.';
   }
   for (const item of validItems) {
     const label = item.product || item.description || item.code || 'la línea';
@@ -919,7 +923,7 @@ function validateForm() {
     if (!Number.isFinite(Number(item.price)) || Number(item.price) < 0) return `El costo de ${label} no es válido.`;
     if (!Number.isFinite(Number(item.discount)) || Number(item.discount) < 0) return `El descuento de ${label} no es válido.`;
     if (Number(item.discount) > lineGross(item)) return `El descuento de ${label} no puede superar el importe de la línea.`;
-    if (!isMercanciaView.value && !item.expenseAccountId) return `Selecciona la cuenta de gasto de ${label}.`;
+    if (!isMercanciaView.value && !item.expenseAccountId) return `Selecciona la cuenta contable de ${label}.`;
   }
   return '';
 }
@@ -1129,3 +1133,30 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat('es-DO', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
 }
 </script>
+
+<style scoped>
+.invoice-lines-scroll {
+  scrollbar-gutter: stable;
+}
+.invoice-lines-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #f8fafc;
+}
+.invoice-lines-table tbody tr {
+  vertical-align: top;
+}
+.invoice-lines-table th:last-child,
+.invoice-lines-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 11;
+  background: #ffffff;
+  box-shadow: -2px 0 4px rgba(15, 23, 42, 0.06);
+}
+.invoice-lines-table th:last-child {
+  z-index: 12;
+  background: #f8fafc;
+}
+</style>
