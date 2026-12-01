@@ -4,7 +4,7 @@ Este documento describe los flujos implementados de compras, ventas, inventario 
 
 ## 1. Visión general
 
-- **Compras**: Orden de compra → Cotización → Factura → Recepción → CxP → Pago.
+- **Compras**: Orden de compra → Cotización → Factura → Liquidación → CxP → Pago.
 - **Inventario**: catálogo de almacenes, stock y CPP por almacén, stock consolidado, entradas, salidas, mermas y transferencias.
 - **Ventas**: Cotización → Pedido → Entrega (según corresponda) → Factura → Pago recibido. Ver sección 13.
 - **Tesorería**: Caja, bancos, CxC/CxP y conciliación, vinculados a los pagos y cobros.
@@ -13,15 +13,17 @@ Este documento describe los flujos implementados de compras, ventas, inventario 
 
 El campo `purchase_invoices.doc_type` define el comportamiento del documento:
 
-| Tipo | Nombre en pantalla | Ruta | Inventario | Recepción |
+| Tipo | Nombre en pantalla | Ruta | Inventario | Liquidación |
 | :--- | :--- | :--- | :---: | :---: |
-| `factura` | Factura simple | `/compras/facturas` | No | No |
-| `mercancia` | Factura con recepción | `/compras/facturas-recepcion` | Sí, al confirmar recepción | Sí |
-| `gasto` | Factura de gasto | `/compras/gastos` | No | No |
+| `factura` | Factura de compra (sin recepción) | `/compras/facturas` | No automático | Liquidación separada opcional |
+| `mercancia` | Compra con recepción | `/compras/facturas-recepcion` | Sí, al guardar | No requiere otra liquidación |
+| `gasto` | Factura de gasto | `/compras/gastos` | No | Puede asociarse a una liquidación |
 
-- La **factura simple** registra la compra y la CxP sin afectar inventario.
-- La **factura con recepción** genera una recepción de mercancía desde el botón **Recibir mercancía**.
-- La **factura de gasto** se asocia a una recepción para incorporar fletes, aduanas u otros costos al costo de la mercancía. También puede existir sin recepción como gasto general.
+- La **factura de compra** registra la adquisición y la CxP. Los artículos sin cuenta van a `COMPRAS / GRNI` (mercancía en tránsito); los conceptos exigen cuenta contable y afectan directamente esa cuenta. No aumenta inventario: la entrada se registra después con una liquidación separada.
+- La **compra con recepción** (`mercancia`) registra la adquisición y la entrada al inventario en el mismo documento: carga `INVENTARIO / INVENTORY`, reconoce ITBIS y CxP, aumenta stock/CPP al guardar y no ofrece **Liquidar mercancía**. Permite artículos y conceptos; ambos se capitalizan al inventario.
+- La cuenta de inventario se toma de la **configuración global** (`accounting_module_accounts`, módulo `INVENTARIO`, rol `INVENTORY`); no se edita manualmente en cada línea.
+- La **factura de gasto** exige cuenta contable. Si se asocia a una liquidación, el importe costeable se prorratea al inventario y la liquidación abona la cuenta de gasto para capitalizarlo; si no se asocia, queda como gasto general.
+- No se aplica cuenta de gasto por omisión en la cabecera. Solo se usa la cuenta indicada en la cabecera o en la línea; en `factura`, un artículo sin cuenta representa mercancía en tránsito.
 
 ## 3. Flujo de compras
 
@@ -32,46 +34,54 @@ El campo `purchase_invoices.doc_type` define el comportamiento del documento:
 - No afecta inventario.
 - Puede originar una factura simple o una factura con recepción.
 
-### 3.2 Factura simple
+### 3.2 Factura de compra (sin recepción)
 
 - Se crea directa o heredada de una orden de compra.
 - Número de factura del proveedor.
 - Afecta CxP; **no** afecta stock ni CPP.
-- No genera recepción.
+- Los artículos sin cuenta cargan `COMPRAS / GRNI`; los conceptos cargan la cuenta elegida.
+- No genera liquidación automáticamente: el botón **Liquidar mercancía** crea una liquidación separada que cierra la porción de GRNI y registra la entrada al inventario.
 
-### 3.3 Factura con recepción
+### 3.3 Compra con recepción
 
-- Se crea directa o heredada de una orden de compra.
-- Permite generar una recepción de mercancía.
-- La recepción puede ser total o parcial: las cantidades recibidas son editables y pueden diferir de las facturadas.
-- Al confirmar la recepción se suma stock al almacén seleccionado y se recalcula el CPP del almacén y el CPP consolidado.
-- Las facturas de gasto asociadas a la recepción se prorratean por línea e incrementan el costo unitario efectivo.
+- Documento independiente (`mercancia`), creado directo o heredado de una orden de compra.
+- Registra la compra y la entrada de inventario en el mismo documento: carga `INVENTARIO / INVENTORY`, reconociendo ITBIS y CxP.
+- Aumenta stock/CPP al guardar, usando el almacén predeterminado.
+- No ofrece **Liquidar mercancía** ni genera una liquidación adicional.
+- Acepta artículos y conceptos; ambos se capitalizan al inventario con la cuenta global configurada.
+- Al editar o anular se revierten y regeneran el asiento y el movimiento de stock, sin duplicarlos.
 
-### 3.4 Recepción de mercancía
+### 3.4 Liquidación de mercancía
 
 Orígenes soportados:
 
-1. Desde una factura con recepción (`from-invoice`).
+1. Desde una factura de compra simple (`from-invoice`), solo cuando tiene artículos en GRNI.
 2. Desde una orden de compra.
-3. Recepción independiente sin factura ni orden.
+3. Liquidación independiente sin factura ni orden.
+
+No se genera desde una compra con recepción (`mercancia`), porque ese documento ya aumentó el inventario.
 
 Reglas:
 
-- Cada recepción tiene **un único almacén destino** (`goods_receipts.warehouse_id`).
+- Cada liquidación tiene **un único almacén destino** (`goods_receipts.warehouse_id`).
 - Número consecutivo: `RM000000001`.
-- La recepción conserva una instantánea de los datos del artículo al momento de crearse.
+- La liquidación conserva una instantánea de los datos del artículo al momento de crearse.
 - Al confirmar se aplica el stock y se generan movimientos `entrada_recepcion`.
-- Al eliminar o editar una recepción confirmada se revierte el stock del almacén y se regeneran los movimientos.
+- Al eliminar o editar una liquidación confirmada se revierte el stock del almacén y se regeneran los movimientos.
 - Si no se selecciona almacén, se usa el almacén predeterminado.
-- La recepción puede quedar vinculada a una orden de compra para mantener la trazabilidad.
+- La liquidación puede quedar vinculada a una orden de compra para mantener la trazabilidad.
+- Asiento de la liquidación: debe a `INVENTARIO / INVENTORY` por el costo recibido y abona `COMPRAS / GRNI` por la base de la factura simple; la diferencia se capitaliza abonando la cuenta de gasto configurada. En una liquidación independiente con gastos, GRNI se abona solo por la mercancía y el resto abona la cuenta de gasto.
+- La liquidación siempre se muestra en monto base: el ITBIS **no** forma parte del costo del inventario ni se muestra en el documento ni en la impresión.
+- Antes de confirmar, el backend valida que el asiento de la liquidación esté cuadrado; la preventa del formulario permite revisarlo.
 
 ### 3.5 Factura de gasto
 
-- Se asocia a una recepción para costear la mercancía.
+- Se asocia a una liquidación para costear la mercancía.
 - El importe costeable es `base_amount + additional_costs`; el ITBIS no se prorratea al costo.
 - El prorrateo es proporcional al total de cada línea de mercancía, con ajuste de redondeo en la última línea.
-- Agregar, quitar o editar un gasto recalcula el CPP de la recepción.
-- Cada factura de gasto puede pertenecer a una sola recepción.
+- Agregar, quitar o editar un gasto recalcula el CPP de la liquidación.
+- La factura de gasto genera su propio asiento (gasto + crédito fiscal + CxP); la liquidación abona la cuenta de gasto al capitalizar el costo, por lo que el gasto no queda duplicado en el resultado.
+- Cada factura de gasto puede pertenecer a una sola liquidación.
 
 ## 4. Inventario multi-almacén
 
@@ -79,7 +89,7 @@ Reglas:
 
 - `warehouses`: código, nombre, dirección, activo y predeterminado.
 - Debe existir exactamente un almacén predeterminado.
-- No se puede eliminar un almacén con recepciones, stock o movimientos asociados.
+- No se puede eliminar un almacén con liquidaciones, stock o movimientos asociados.
 - No se puede eliminar el almacén predeterminado.
 
 ### 4.2 Stock y CPP por almacén
@@ -93,7 +103,7 @@ Reglas:
 
 - `inventory_movements` registra todas las variaciones de inventario.
 - Tipos implementados:
-  - `entrada_recepcion`: recepción confirmada.
+  - `entrada_recepcion`: liquidación confirmada.
   - `saldo_inicial`: carga inicial o migración.
   - `salida_ajuste`: salida por merma, daño, consumo o ajuste negativo.
   - `transferencia_salida`: disminución de stock en el almacén origen.
@@ -101,13 +111,13 @@ Reglas:
 - Campos principales: almacén, artículo, fecha, cantidad, costo unitario, costo total, documento origen y notas.
 - Número consecutivo: `MOV000000001`.
 - Las salidas y transferencias usan cantidades negativas en el movimiento de origen y positivas en el destino, siempre en unidades base, por lo que la suma de movimientos concilia con el stock.
-- Al editar o eliminar una recepción se eliminan sus movimientos y se regeneran si corresponde.
+- Al editar o eliminar una liquidación se eliminan sus movimientos y se regeneran si corresponde.
 
 ### 4.4 Migración desde el modelo anterior
 
 - Se crea `ALM01` como almacén predeterminado si no existe ninguno.
-- Las recepciones existentes se asignan al almacén predeterminado.
-- El stock inicial por almacén se reconstruye desde las recepciones confirmadas.
+- Las liquidaciones existentes se asignan al almacén predeterminado.
+- El stock inicial por almacén se reconstruye desde las liquidaciones confirmadas.
 - Se migran los movimientos históricos y se registra un `saldo_inicial` solo por la diferencia entre `articles.stock` y el stock reconstruido.
 - El CPP del stock migrado se inicializa con el CPP actual del artículo para preservar el valor existente.
 - Los movimientos migrados usan el CPP preservado, de modo que la suma de movimientos concilia con el valor del inventario.
@@ -179,8 +189,8 @@ El cálculo se realiza de forma independiente en cada almacén. Luego se actuali
 - Las líneas guardan una instantánea histórica de código, nombre, UOM, factor y precio.
 - El stock y el CPP viven en `warehouse_stock`; el consolidado en `articles`.
 - La factura con recepción se relaciona con `goods_receipts` mediante `receipt_id`.
-- La factura de gasto se relaciona con la recepción mediante `receipt_id`.
-- La recepción puede relacionarse con la orden de compra mediante `purchase_order_id`.
+- La factura de gasto se relaciona con la liquidación mediante `receipt_id`.
+- La liquidación puede relacionarse con la orden de compra mediante `purchase_order_id`.
 
 ## 8. Rutas del frontend
 
@@ -191,7 +201,7 @@ El cálculo se realiza de forma independiente en cada almacén. Luego se actuali
 | `/compras/facturas-recepcion` | Facturas con recepción |
 | `/compras/gastos` | Facturas de gasto |
 | `/compras/proveedores` | Proveedores |
-| `/inventario/recepciones` | Recepción de mercancía |
+| `/inventario/recepciones` | Liquidación de mercancía |
 | `/inventario/mercancia` | Inventario de mercancía |
 | `/inventario/movimientos` | Movimientos de almacén |
 | `/inventario/salidas` | Salidas de inventario |
@@ -213,10 +223,10 @@ El cálculo se realiza de forma independiente en cada almacén. Luego se actuali
 | GET/POST | `/api/inventory/transfers` | Listado y registro de transferencias |
 | GET/DELETE | `/api/inventory/transfers/:id` | Detalle y eliminación con reversión |
 | GET | `/api/purchase-invoices?doc_type=factura\|mercancia\|gasto` | Facturas filtradas por tipo |
-| GET | `/api/goods-receipts?warehouse_id=` | Recepciones filtradas por almacén |
-| POST | `/api/goods-receipts/from-invoice/:id` | Recepción desde factura |
-| POST | `/api/goods-receipts/from-purchase-order/:id` | Recepción desde orden |
-| POST | `/api/goods-receipts` | Recepción independiente |
+| GET | `/api/goods-receipts?warehouse_id=` | Liquidaciones filtradas por almacén |
+| POST | `/api/goods-receipts/from-invoice/:id` | Liquidación desde factura |
+| POST | `/api/goods-receipts/from-purchase-order/:id` | Liquidación desde orden |
+| POST | `/api/goods-receipts` | Liquidación independiente |
 | PUT | `/api/goods-receipts/:id` | Edición, confirmación y cambio de almacén |
 | DELETE | `/api/goods-receipts/:id` | Eliminación con reversión de stock |
 | GET | `/api/payables?provider_id=&doc_type=&from=&to=&aging=&overdue=&include_paid=` | Cuentas por pagar (vista `v_payables`) con filtros |
@@ -260,7 +270,7 @@ Al iniciar el backend se crean una sola vez, de forma idempotente:
 - Factura simple `DEMO-FAC-001`.
 - Orden de compra con recepción en `ALM02`.
 - Factura con recepción `DEMO-FAC-002` y dos gastos `DEMO-GAS-001` / `DEMO-GAS-002`.
-- Recepción independiente y saldo inicial demo.
+- Liquidación independiente y saldo inicial demo.
 
 ## 12. Alcance pendiente
 
@@ -274,8 +284,8 @@ El flujo comercial de ventas se compone de cinco pasos. Cada paso genera un docu
 | :--- | :--- | :--- | :--- | :--- |
 | 1. Inicio | Cotización de venta (`COT...`) | Borrador | Confirmada | Ninguno: solo precio, artículos/servicios y condiciones. |
 | 2. Aprobación | Pedido de venta (`PED...`) | Borrador | Confirmada | Ninguno: el cliente acepta la cotización y confirma la solicitud. |
-| 3. Según corresponda | Entrega: despacho (`DES...`) o factura con despacho | Borrador | Confirmada | Stock: descuento en unidades base al CPP del almacén. |
-| 4. Facturación | Factura de venta (`VEN...`) | Borrador | Emitida / Parcial / Pagada | Reserva NCF, CxC y descuento de stock al emitir. |
+| 3. Entrega (opcional) | Despacho independiente (`DES...`) directo, desde el pedido o desde la factura | Borrador | Confirmada | Stock: descuento en unidades base al CPP del almacén y asiento de costo. Líneas de artículos sin precio, descuento ni ITBIS. |
+| 4. Facturación | Factura simple (`VEN...`) o factura con despacho (`VEN...`) | Borrador | Emitida / Parcial / Pagada | Simple: solo reserva NCF y CxC. Con despacho: además descuenta stock y contabiliza costo en la misma factura, sin generar `DES...`. La factura vinculada a un `DES...` no genera un segundo asiento de costo. |
 | 5. Cierre | Pago recibido (`REC...`) | Borrador | Aplicado | Reduce o salda la deuda del cliente y mueve caja/banco. |
 
 ### 13.1 Cotización de venta
@@ -296,17 +306,18 @@ El flujo comercial de ventas se compone de cinco pasos. Cada paso genera un docu
 
 Existen **dos modalidades**, según el tipo de factura:
 
-1. **Despacho independiente** (`/inventario/despachos`, `DES...`): se crea desde un pedido o desde una factura; al confirmar descuenta stock y genera un movimiento `salida_venta` con `source_type = 'sales_delivery'`.
-2. **Factura con despacho** (`/ventas/facturas-despacho`, `sales_invoices.doc_type = 'entrega'`): la emisión de la factura registra en un solo paso la factura, la CxC y la salida de inventario (`source_type = 'sales_invoice'`). No crea además un despacho independiente.
+1. **Despacho independiente** (`/inventario/despachos`, `DES...`): documento de salida de mercancía que puede crearse directamente, desde un pedido o desde una factura simple. Sus líneas registran artículo y cantidades en UM base, sin precio de venta, descuento ni ITBIS. Al confirmar descuenta stock, genera un movimiento `salida_venta` con `source_type = 'sales_delivery'` y deja el registro contable interno del costo; ese costo no se muestra en el documento ni en la impresión.
+2. **Factura con despacho** (`/ventas/facturas-despacho`, `sales_invoices.doc_type = 'entrega'`): es un único documento `VEN...`, sin `DES...`; la factura genera la salida de inventario (`source_type = 'sales_invoice'`) y contabiliza junto la venta/CxC y el costo/inventario.
 
-Regla para evitar doble descuento: la factura con despacho descuenta stock al emitir; un despacho independiente descuenta al confirmar y la factura generada desde ese despacho **no** vuelve a descontar. Cotización y pedido nunca descuentan stock.
+Regla para evitar doble descuento o doble costo: la factura simple solo registra venta/CxC; el despacho independiente del mismo pedido descuenta al confirmar; la factura con despacho descuenta una sola vez desde la factura; una factura con `delivery_id` no vuelve a postear `POST_COGS` porque el despacho ya lo registró. Cotización y pedido nunca descuentan stock. No se puede anular un despacho mientras tenga una factura activa; al anular esa factura se anula el despacho, se revierte su costo y se limpian los enlaces en pedidos y facturas.
 
 ### 13.4 Factura de venta
 
 - `sales_invoices.doc_type = 'factura'` → factura simple; `doc_type = 'entrega'` → factura con despacho.
-- Al emitir se reserva NCF, se consume stock y se genera la CxC. Solo el borrador es editable.
-- Conserva `pedido_id`, `source_type`, `source_id` y `source_number` para la trazabilidad con cotización/pedido/despacho.
-- La anulación con motivo revierte impactos y deja el documento en estado terminal (`Anulada`).
+- Al emitir se reserva NCF y se genera la CxC; en `doc_type = 'entrega'` además se consume stock y se contabiliza el costo. Solo el borrador es editable.
+- Conserva `pedido_id`, `source_type`, `source_id`, `source_number`, `delivery_id` y `delivery_number` para la trazabilidad con cotización/pedido/despacho.
+- Cuando llega desde un despacho, usa el cliente, almacén y líneas de ese documento y no contabiliza un segundo costo.
+- La anulación con motivo revierte impactos, anula el despacho vinculado si existe y deja el documento en estado terminal (`Anulada`).
 
 ### 13.5 Pago recibido
 
@@ -320,7 +331,12 @@ Regla para evitar doble descuento: la factura con despacho descuenta stock al em
 - Anular requiere motivo y es un soft delete: `status = 'Anulada'`, `is_active = 0`, `deleted_at = NOW()`; se conserva el historial.
 - Toda tabla nueva lleva `updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)`.
 - Ningún documento ni movimiento se elimina físicamente.
-- El servidor es la única fuente de verdad de totales, saldos y movimientos de stock.
+- La API conserva `total_cost` como dato interno para control y contabilidad; la interfaz del despacho no muestra costos.
+- El listado y el detalle muestran documento vinculado, cantidades, unidades base, almacén y movimiento.
+- Los movimientos se pueden filtrar por `source_type` y `source_id`, por ejemplo `sales_delivery` para el origen de un despacho.
+- El detalle y la impresión siguen disponibles para despachos anulados, con la marca `ANULADA` y el motivo registrado.
+- La impresión A4 del despacho incluye cliente, pedido, factura, almacén, movimiento, confirmación, líneas de cantidades, total de unidades base, contabilización y firmas; nunca muestra costo, precio, descuento ni impuestos.
+- El servidor es la única fuente de verdad de totales, saldos, costos y movimientos de stock.
 
 ### 13.7 Rutas del frontend
 
@@ -351,18 +367,19 @@ Regla para evitar doble descuento: la factura con despacho descuenta stock al em
 | GET/PUT | `/api/sales-deliveries/:id` | Detalle y edición de borradores |
 | POST | `/api/sales-deliveries/:id/confirm` | Confirmar despacho y descontar stock |
 | POST | `/api/sales-deliveries/:id/void` | Anular despacho y revertir stock |
+| GET | `/api/inventory/movements?source_type=sales_delivery&source_id=<id>` | Movimientos generados por un despacho |
 | GET/POST | `/api/sales-invoices?doc_type=factura\|entrega` | Facturas simples o con despacho |
 | PUT | `/api/sales-invoices/:id` | Editar borrador de factura |
 | PUT | `/api/sales-invoices/:id/relationship` | Cambiar pedido/cotización relacionados y sincronizar inversas |
 | POST | `/api/sales-invoices/:id/confirm` | Emitir factura (NCF, CxC, stock) |
-| POST/DELETE | `/api/sales-invoices/:id/void` | Anular factura con motivo; revierte stock si la factura descuenta directamente |
+| POST/DELETE | `/api/sales-invoices/:id/void` | Anular factura con motivo; revierte stock y asientos de la factura con despacho |
 
 ### 13.9 Estado de implementación y pendientes
 
 - [x] Migración `sales_flow_migration.js` aplicada (`sales_flow_schema_v5`).
 - [x] Endpoints de cotización, pedido y despacho con `confirm` y `void`.
 - [x] Facturas con `doc_type`, trazabilidad de origen y filtro `?doc_type=`.
-- [x] Regla anti doble descuento verificada: despacho confirmado descuenta y su factura no vuelve a descontar.
+- [x] Regla anti doble descuento verificada: la factura simple solo registra venta/CxC; el despacho independiente del mismo pedido descuenta stock y contabiliza costo.
 - [x] Anulación con motivo mediante `ReasonModal` en cotización, pedido, despacho y factura.
 - [x] Búsqueda de artículos por código/nombre unificada con `OrdenCompra` en cotización, pedido, despacho y factura de venta.
 - [x] Selector de cotización y pedido con el mismo orden de columnas de la factura: `Código`, `Producto`, U/M, Cantidad, Precio, Descuento, Impuesto y Total; botón `+ Agregar línea` sobre la tabla.
@@ -372,9 +389,18 @@ Regla para evitar doble descuento: la factura con despacho descuenta stock al em
 - [x] Cotización y pedido rediseñados con el patrón de `OrdenCompra.vue`: `stat-card`, buscador, tabla con `Ver`/`Imprimir`, formulario con panel lateral y detalle con resumen.
 - [x] Impresión A4 de cotización y pedido con hora de impresión mediante `SaleDocumentPrint.vue`.
 - [x] Edición de relaciones: pedido ↔ cotización y factura ↔ pedido/cotización, con validación de cliente/estado y sincronización inversa.
+- [x] Separación contable verificada: factura simple solo registra venta; el despacho independiente del mismo pedido registra inventario/costo.
+- [x] Factura con despacho verificada: un solo documento `VEN...`, sin `DES...`, con salida de inventario y dos asientos juntos (venta/CxC e inventario/costo).
+- [x] Despacho rediseñado con acciones por estado, detalle editable, resumen de cantidades, documentos relacionados y plantilla A4 de impresión sin costo, precio, descuento ni impuestos.
+- [x] Botón Editar limitado a borradores; al editar se conservan pedido/factura vinculados y solo se actualizan fecha, almacén, cliente libre, receptor, comentario y líneas.
+- [x] Despacho independiente validado: cliente obligatorio, edición, confirmación, stock, movimiento y asiento interno de costo; listado sin costos visibles.
+- [x] Doble costo evitado: una factura con `delivery_id` no genera `POST_COGS`; anular esa factura revierte el costo del despacho y limpia enlaces.
+- [x] Anulación directa de despacho bloqueada si tiene factura activa; anulación directa sin factura revierte stock y asiento.
 - [x] `npm run typecheck` y `npm run build` exitosos.
 - [ ] Probar en navegador el recorrido completo de los cinco pasos con datos reales.
-- [ ] Verificar reversión contable/CxC completa al anular facturas emitidas.
+- [x] Reversión contable/CxC verificada al anular facturas emitidas: se anulan los asientos de la factura y, en factura con despacho, se revierte su stock y se genera movimiento `sales_invoice_void`.
+- [x] Asientos por condición de pago verificados: al contado la factura carga CxC y el recibo carga banco/caja y cancela CxC; a crédito la factura deja CxC pendiente sin asiento de cobro.
+- [x] Cuenta contable predeterminada de compras verificada: la cabecera de `factura`/`gasto` se guarda en `purchase_invoices.expense_account_id`, se aplica a líneas sin cuenta y al asiento; sin cabecera se usa `COMPRAS / EXPENSE`.
 - [ ] Sustituir los rangos NCF demo por rangos reales de DGII.
 
 ### 13.10 Regla de selección de artículos en las líneas
@@ -387,7 +413,7 @@ Regla para evitar doble descuento: la factura con despacho descuenta stock al em
 
 ### 13.11 Edición de documentos relacionados
 
-- El resumen compacto “Documentos vinculados” se presenta en la cabecera del detalle de cotización, pedido y factura, con número/estado vacío y acciones “Ver”/“Crear”; el bloque completo “Documentos relacionados” se mantiene en la parte inferior con el estilo de `OrdenCompra.vue`.
+- El resumen compacto “Documentos vinculados” se presenta en la cabecera del detalle de cotización, pedido, despacho y factura, con número/estado vacío y acciones “Ver”/“Crear”; el bloque completo “Documentos relacionados” se mantiene en la parte inferior con el estilo de `OrdenCompra.vue`.
 - El pedido puede cambiar su cotización de origen desde el detalle o elegirla al crearse. El backend valida que la cotización esté activa, no anulada y pertenezca al mismo cliente.
 - La factura puede cambiar su pedido y cotización de origen desde el detalle. Al elegir pedido, se propone automáticamente la cotización de ese pedido.
 - Columnas de trazabilidad: `sales_quotes.order_id/order_number/invoice_id/invoice_number`, `sales_orders.quote_id/quote_number/invoice_id/invoice_number`, `sales_invoices.pedido_id/pedido_number/quote_id/quote_number/source_*`.

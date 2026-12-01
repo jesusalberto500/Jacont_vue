@@ -110,7 +110,7 @@
 | [x] | Cobro CxC | Dr Caja/Banco, Cr CxC. | Por recibo, por cobros de factura y por aplicación; editar recibo revierte y vuelve a contabilizar. |
 | [x] | Nota de crédito | Dr Devoluciones + ITBIS por pagar, Cr CxC; si devuelve stock, Dr Inventario / Cr COGS. | NCF 34; usa `credit_notes.id` como origen. |
 | [x] | Factura de compra | Dr Recepción en tránsito/Gasto + Crédito fiscal ITBIS, Cr CxP. | Distingue `doc_type` mercancía/gasto/simple; usa `purchase_invoices.id` como origen. |
-| [x] | Recepción de mercancía | Dr Inventario, Cr Recepción en tránsito; diferencias a Gasto. | Los gastos de recepción capitalizan CPP; no duplica el inventario de la factura. Impresión A4 detallada con artículos, gastos, costos y asiento validado (`RecepcionMercanciaPrint.vue`); validación de `RM000000011`: `ASI000000040`, debe/haber `95,553.98`, inventario `95,553.98`, GRNI `90,820.00`, diferencia capitalizada `4,733.98`, `fuente_unica_activa=OK`. |
+| [x] | Liquidación de mercancía | Dr Inventario, Cr Recepción en tránsito; diferencias a Gasto. | Los gastos de la liquidación capitalizan CPP; el ITBIS no entra al inventario ni se muestra en la liquidación, que siempre usa monto base. Impresión A4 detallada con artículos, gastos, costos y asiento validado (`RecepcionMercanciaPrint.vue`); validación de `RM000000011`: `ASI000000040`, debe/haber `96,053.98`, inventario `96,053.98`, GRNI `90,820.00`, gasto capitalizado `5,233.98`, `fuente_unica_activa=OK`. |
 | [x] | Pago a proveedor | Dr CxP, Cr Caja/Banco. | Por pago, edición y batch; cada comprobante PAG es un origen. |
 | [x] | Movimiento de caja manual | Ingreso: Dr Caja / Cr Ingreso. Egreso: Dr Gasto / Cr Caja. | Solo endpoint manual; no duplica cobros/pagos ya contabilizados. |
 | [x] | Depósito bancario | Dr Banco, Cr Caja. | Depósito manual con `bank_deposits.id` como origen. |
@@ -164,7 +164,7 @@
 | [x] | `POST /api/accounting/journal-entries/:id/post` | Contabilizar. | Valida balance, módulo habilitado y período abierto. |
 | [x] | `POST /api/accounting/journal-entries/:id/void` | Anular. | Exige motivo; crea reversión. |
 | [x] | `GET /api/accounting/movements` | Movimientos contables unificados. | Líneas con origen automático/manual, cuenta, documento, estado y filtros `origin`, `source_type`, `account_id`, `status`, `q`, `from`/`to`. |
-| [x] | `POST /api/accounting/rebuild-postings` | Generar asientos pendientes de documentos existentes. | Recorre facturas, despachos, notas de crédito, recepciones, cobros, pagos, caja y depósitos; activa contabilidad solo dentro de la transacción, reutiliza `accounting_source_posts` y restaura `enabled` original. |
+| [x] | `POST /api/accounting/rebuild-postings` | Generar asientos pendientes de documentos existentes. | Recorre facturas, despachos, notas de crédito, liquidaciones, cobros, pagos, caja y depósitos; activa contabilidad solo dentro de la transacción, reutiliza `accounting_source_posts` y restaura `enabled` original. |
 | [x] | `GET /api/accounting/source-postings` | Estado contable por documento. | Consulta idempotencia y número de asiento. |
 | [x] | `GET /api/accounting/reports/*` | Reportes. | `journal`, `trial-balance`, `ledger`, `statement` y `cash-flow` con filtros `from`/`to`/`account_id`. |
 
@@ -189,7 +189,7 @@
 | [x] | `MovimientosContables.vue` | Movimientos por documento y asientos manuales. | Filtros por origen, tipo de documento, cuenta, estado y fecha; abre el asiento y navega al documento origen. |
 | [x] | `ReportesContables.vue` | Libros y reportes. | Vista unificada con filtros por fecha y tipo: diario, mayor, balance de comprobación, estados y flujo de efectivo. |
 | [ ] | Impresión/exportación financiera | Estados financieros. | Falta impresión A4 y exportación siguiendo el patrón de reportes de banca. |
-| [x] | Bloque “Estado contable” | En documentos existentes. | Pestaña **Asiento contable** junto a **Documentos relacionados** en facturas, cobros, pagos, notas, recepciones, despachos, cotizaciones, pedidos, órdenes, caja y bancos; muestra líneas, totales, balance y enlaces al asiento y a movimientos (`DocumentRelationsTabs.vue` + `DocumentAccountingTab.vue`). |
+| [x] | Bloque “Estado contable” | En documentos existentes. | Pestaña **Asiento contable** junto a **Documentos relacionados** en facturas, cobros, pagos, notas, liquidaciones, despachos, cotizaciones, pedidos, órdenes, caja y bancos; muestra líneas, totales, balance y enlaces al asiento y a movimientos (`DocumentRelationsTabs.vue` + `DocumentAccountingTab.vue`). |
 
 ---
 
@@ -218,7 +218,7 @@ Matriz validada de generación de movimientos. Todas las cuentas se resuelven de
 | Nota de crédito | `credit_note` | Debe devoluciones e ITBIS; haber CxC; si devuelve stock, debe inventario y haber costo de ventas. |
 | Despacho de venta | `sales_delivery` | Debe costo de ventas por despacho; haber inventario. |
 | Factura de compra de mercancía | `purchase_invoice` | Debe recepción en tránsito y crédito fiscal ITBIS; haber CxP. |
-| Recepción de almacén | `goods_receipt` | Debe inventario; haber recepción en tránsito; diferencia a gastos cuando aplica. |
+| Liquidación de almacén | `goods_receipt` | Debe inventario; haber recepción en tránsito; diferencia a gastos cuando aplica. |
 | Recibo de cobro | `customer_payment` | Debe caja/banco; haber CxC. |
 | Pago a proveedor | `supplier_payment` | Debe CxP; haber caja/banco. |
 | Movimiento de caja | `cash_movement` | Ingreso: debe caja, haber ingresos. Egreso: debe gastos, haber caja. |
@@ -233,7 +233,7 @@ Matriz validada de generación de movimientos. Todas las cuentas se resuelven de
 | [x] | F0 base | Catálogos fiscales, ventas, compras, CxC/CxP, caja, bancos e inventario. | Ya implementada; base indispensable para contabilizar. |
 | [x] | F1 contable | Migración, plan de cuentas, períodos, asientos, mapeos y cuentas por módulo. | Implementada y validada; incluye NIIF/NIC + RD. |
 | [x] | F2 ventas | Factura emitir/anular, cobros, notas de crédito y COGS por despacho. | Cubre CxC, ITBIS, COGS y reversión. |
-| [x] | F3 compras | Factura de compra, recepciones, gastos y pagos. | Evita duplicar inventario/CPP mediante `COMPRAS.GRNI`. |
+| [x] | F3 compras | Factura de compra, liquidaciones, gastos y pagos. | Evita duplicar inventario/CPP mediante `COMPRAS.GRNI`. |
 | [x] | F4 tesorería manual | Movimientos de caja y depósitos bancarios manuales. | No duplica cobros/pagos ya contabilizados; comisiones/intereses y ajustes de conciliación siguen en F6. |
 | [x] | F5 libros/reportes | Libro diario, mayor, balances, estados y flujo de efectivo. | Vista unificada `ReportesContables.vue`. |
 | [ ] | F6 control | Roles, comisiones/intereses, ajustes de conciliación, cierre de períodos y auditoría. | Requiere F1-F5; cierre bloquea nuevos movimientos. |

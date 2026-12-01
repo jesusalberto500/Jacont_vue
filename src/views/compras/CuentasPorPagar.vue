@@ -107,7 +107,7 @@
             <tbody>
               <tr v-if="loading"><td colspan="10" class="empty-row">Cargando facturas...</td></tr>
               <tr v-else-if="!filteredRows.length">
-                <td colspan="10" class="p-0"><EmptyState title="No hay facturas abiertas" description="Las facturas pagadas no aparecen en esta lista." /></td>
+                  <td colspan="10" class="p-0"><EmptyState title="No hay facturas con saldo" description="Las facturas totalmente pagadas no aparecen en esta lista." /></td>
               </tr>
               <template v-for="row in filteredRows" v-else :key="row.id">
                 <tr :class="selectedIds.includes(row.id) ? 'bg-cyan-50/40' : ''">
@@ -125,7 +125,7 @@
                   <td>{{ row.provider_name }}</td>
                   <td class="text-right">{{ money(row.total_amount) }}</td>
                   <td class="text-right">{{ money(row.paid_total) }}</td>
-                  <td class="text-right font-bold text-[#273e50]">{{ money(row.balance) }}</td>
+                  <td class="text-right font-bold" :class="Number(row.balance) < 0 ? 'text-amber-700' : 'text-[#273e50]'">{{ money(row.balance) }}</td>
                   <td>{{ formatDate(row.due_date) }}</td>
                   <td>
                     <StatusBadge :status="Number(row.days_overdue) > 0 ? 'Vencida' : (row.aging_bucket || 'Al dia')" />
@@ -205,7 +205,7 @@
                       <div class="rounded-lg border border-[#00b3a0] bg-white p-3">
                         <div class="mb-2 flex items-center justify-between">
                           <h3 class="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">Documentos relacionados</h3>
-                          <span class="text-xs text-slate-400">Orden · recepciones · pagos</span>
+                          <span class="text-xs text-slate-400">Orden · liquidaciones · pagos</span>
                         </div>
                         <div class="grid gap-2 sm:grid-cols-3">
                           <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
@@ -214,8 +214,8 @@
                             <button v-if="detail.oc_id" type="button" class="mt-1 text-xs font-semibold text-[#00b3a0] hover:underline" @click="router.push('/compras/orden-compra?open=' + detail.oc_id)">Ver orden</button>
                           </div>
                           <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                            <p class="text-[11px] font-semibold text-slate-500">Recepciones</p>
-                            <p v-if="!(detail.related_receipts || []).length" class="mt-1 text-sm text-slate-500">Sin recepciones.</p>
+                            <p class="text-[11px] font-semibold text-slate-500">Liquidaciones</p>
+                            <p v-if="!(detail.related_receipts || []).length" class="mt-1 text-sm text-slate-500">Sin liquidaciones.</p>
                             <div v-for="receipt in detail.related_receipts || []" :key="receipt.id" class="mt-1 flex items-center justify-between gap-2 text-sm">
                               <span class="font-medium text-slate-700">{{ receipt.receipt_number }} · {{ formatDate(receipt.date) }}</span>
                               <button type="button" class="text-xs font-semibold text-[#00b3a0] hover:underline" @click="router.push('/inventario/recepciones?open=' + receipt.id)">Ver</button>

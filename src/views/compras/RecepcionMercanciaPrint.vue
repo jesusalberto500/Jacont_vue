@@ -5,7 +5,7 @@
         <div class="flex min-w-0 items-center gap-3">
           <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#273e50] text-sm font-bold text-white">J</div>
           <div class="min-w-0">
-            <p class="truncate text-sm font-semibold text-slate-800">Vista previa · Recepción {{ data.receipt_number }}</p>
+            <p class="truncate text-sm font-semibold text-slate-800">Vista previa · Liquidación {{ data.receipt_number }}</p>
             <p class="text-xs text-slate-500">Formato A4 · Detalle de inventario y contabilización · Lista para imprimir o guardar como PDF</p>
           </div>
         </div>
@@ -30,8 +30,8 @@
             </div>
           </div>
           <div class="text-left sm:text-right">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#00b3a0]">Documento de entrada</p>
-            <h1 class="text-2xl font-bold tracking-tight text-[#273e50]">Recepción de mercancía</h1>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#00b3a0]">Documento de liquidación</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#273e50]">Liquidación de mercancía</h1>
             <p class="mt-1 text-sm font-semibold text-slate-600">{{ data.receipt_number }}</p>
             <div class="mt-2 flex flex-wrap justify-start gap-2 sm:justify-end">
               <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -77,7 +77,7 @@
             <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Detalle del documento</p>
             <dl class="mt-3 space-y-2 text-[11px]">
               <div class="flex items-center justify-between gap-4">
-                <dt class="text-slate-500">Fecha de recepción</dt>
+                <dt class="text-slate-500">Fecha de liquidación</dt>
                 <dd class="font-semibold text-slate-700">{{ formatDate(data.date) }}</dd>
               </div>
               <div class="flex items-center justify-between gap-4">
@@ -106,7 +106,7 @@
 
         <section class="gr-print-section mt-8">
           <div class="flex items-end justify-between gap-4">
-            <h2 class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Artículos recibidos</h2>
+            <h2 class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Artículos liquidados</h2>
             <span class="text-[10px] text-slate-400">{{ items.length }} línea(s)</span>
           </div>
           <div class="mt-3 overflow-x-auto">
@@ -144,7 +144,7 @@
                   <td class="px-2 py-2.5 text-right font-semibold text-slate-800">{{ money(item.total_cost ?? item.total_line) }}</td>
                 </tr>
                 <tr v-if="!items.length">
-                  <td colspan="10" class="px-3 py-8 text-center text-slate-400">Esta recepción no tiene artículos registrados.</td>
+                  <td colspan="10" class="px-3 py-8 text-center text-slate-400">Esta liquidación no tiene artículos registrados.</td>
                 </tr>
               </tbody>
             </table>
@@ -164,8 +164,6 @@
                   <th class="px-2 py-2 font-semibold">Proveedor</th>
                   <th class="px-2 py-2 font-semibold">Fecha</th>
                   <th class="px-2 py-2 text-right font-semibold">Base sin impuesto</th>
-                  <th class="px-2 py-2 text-right font-semibold">ITBIS</th>
-                  <th class="px-2 py-2 text-right font-semibold">Total factura</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200">
@@ -174,11 +172,9 @@
                   <td class="px-2 py-2.5 text-slate-600">{{ expense.provider_name || '—' }}</td>
                   <td class="px-2 py-2.5 text-slate-600">{{ formatDate(expense.date) }}</td>
                   <td class="px-2 py-2.5 text-right font-semibold text-amber-700">{{ money(Number(expense.base_amount || 0) + Number(expense.additional_costs || 0)) }}</td>
-                  <td class="px-2 py-2.5 text-right text-slate-600">{{ money(expense.tax_amount) }}</td>
-                  <td class="px-2 py-2.5 text-right text-slate-600">{{ money(expense.total_amount) }}</td>
                 </tr>
                 <tr v-if="!expenses.length">
-                  <td colspan="6" class="px-3 py-6 text-center text-slate-400">Sin facturas de gasto asociadas.</td>
+                  <td colspan="4" class="px-3 py-6 text-center text-slate-400">Sin facturas de gasto asociadas.</td>
                 </tr>
               </tbody>
             </table>
@@ -202,13 +198,13 @@
                 <span class="font-semibold text-amber-700">{{ money(expenseTotal) }}</span>
               </div>
               <div class="flex items-center justify-between gap-4 rounded-md bg-[#273e50] px-3 py-2 text-sm font-bold text-white">
-                <span>Total costo recepción</span>
+                <span>Total costo liquidación</span>
                 <span>{{ money(landedTotal) }}</span>
               </div>
             </div>
           </div>
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Notas de la recepción</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Comentario de la liquidación</p>
             <p class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
               {{ data.notes || 'Sin notas registradas.' }}
             </p>
@@ -225,7 +221,7 @@
                 · {{ accounting.status }}
                 <span v-if="accounting.period_code">· Período {{ accounting.period_code }}</span>
               </p>
-              <p v-else class="mt-1 text-[11px] text-amber-700">No se encontró asiento automático para esta recepción.</p>
+              <p v-else class="mt-1 text-[11px] text-amber-700">No se encontró asiento automático para esta liquidación.</p>
             </div>
             <span
               class="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
@@ -293,7 +289,7 @@
             <p class="mt-1.5 text-[10px] leading-relaxed text-slate-500">
               Documento interno de entrada de almacén. El costo recibido incluye las facturas de gasto prorrateadas y
               actualiza el stock y el CPP de los artículos indicados. La contabilización mostrada corresponde al asiento
-              automático generado por esta recepción.
+              automático generado por esta liquidación.
             </p>
           </div>
           <div>
@@ -361,17 +357,20 @@ const landedTotal = computed(() => round2(
   || merchandiseTotal.value + expenseTotal.value
 ));
 const invoiceBase = computed(() => round2(num(props.data?.invoiceBase)));
-
 const totals = computed(() => {
   const debit = round2(movements.value.reduce((sum, line) => sum + num(line.debit), 0));
   const credit = round2(movements.value.reduce((sum, line) => sum + num(line.credit), 0));
   return { debit, credit, balanced: debit === credit };
 });
 
+const inventoryCode = computed(() => String(props.data?.accountCodes?.inventory || ''));
+const grniCode = computed(() => String(props.data?.accountCodes?.grni || ''));
+const expenseCode = computed(() => String(props.data?.accountCodes?.expense || ''));
+
 const checks = computed(() => {
-  const inventory = lineFor('1200');
-  const grni = lineFor('1400');
-  const expense = lineFor('6100');
+  const inventory = lineFor(inventoryCode.value);
+  const grni = lineFor(grniCode.value);
+  const expense = lineFor(expenseCode.value);
   const expectedDiff = round2(Math.abs(landedTotal.value - invoiceBase.value));
   const recordedDiff = round2(Math.max(num(inventory?.debit) - num(grni?.credit), 0));
   const posted = String(accounting.value?.status || '').toUpperCase() === 'CONTABILIZADO';
@@ -387,13 +386,13 @@ const checks = computed(() => {
       detail: `${money(totals.value.debit)} / ${money(totals.value.credit)}`
     },
     {
-      label: 'Inventario = costo recepción',
-      ok: round2(num(inventory?.debit)) === landedTotal.value,
+      label: `Inventario ${inventoryCode.value} = costo liquidación`,
+      ok: Boolean(inventory) && round2(num(inventory?.debit)) === landedTotal.value,
       detail: `${money(inventory?.debit)} vs ${money(landedTotal.value)}`
     },
     {
-      label: 'GRNI = base factura mercancía',
-      ok: round2(num(grni?.credit)) === invoiceBase.value,
+      label: `GRNI ${grniCode.value} = base factura mercancía`,
+      ok: Boolean(grni) && round2(num(grni?.credit)) === invoiceBase.value,
       detail: `${money(grni?.credit)} vs ${money(invoiceBase.value)}`
     },
     {
@@ -401,7 +400,7 @@ const checks = computed(() => {
       ok: expectedDiff === 0
         ? num(expense?.debit) === 0 && num(expense?.credit) === 0
         : round2(num(expense?.debit) + num(expense?.credit)) === expectedDiff && recordedDiff === expectedDiff,
-      detail: expectedDiff === 0 ? 'No aplica' : `${money(expectedDiff)} en ${expense?.account_code || '6100'}`
+      detail: expectedDiff === 0 ? 'No aplica' : `${money(expectedDiff)} en ${expense?.account_code || expenseCode.value || '—'}`
     }
   ];
 });

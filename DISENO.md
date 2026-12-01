@@ -103,7 +103,7 @@ Para garantizar la legibilidad y el aspecto moderno, se utilizan fuentes Sans Se
 - Tarjetas de resumen: movimientos, unidades netas y costo neto.
 - Tabla con número de movimiento, fecha, almacén, artículo, tipo, cantidad, costo unitario, costo total, origen y notas.
 - Las cantidades y costos negativos se muestran en rojo; las entradas en verde.
-- Tipos visibles: entrada por recepción, saldo inicial, salida de inventario y transferencia de entrada/salida.
+- Tipos visibles: entrada por liquidación, saldo inicial, salida de inventario y transferencia de entrada/salida.
 - Las cantidades y costos se expresan en unidades base para conciliar con el stock.
 
 ### 6.3 Salidas de inventario (`/inventario/salidas`)
@@ -126,10 +126,10 @@ Para garantizar la legibilidad y el aspecto moderno, se utilizan fuentes Sans Se
 ### 6.5 Almacenes (`/inventario/almacenes`)
 - CRUD en panel lateral con código, nombre y dirección.
 - Acciones para activar/desactivar y marcar como predeterminado.
-- Eliminación protegida cuando el almacén tiene recepciones, stock o movimientos, o cuando es predeterminado.
+- Eliminación protegida cuando el almacén tiene liquidaciones, stock o movimientos, o cuando es predeterminado.
 - Se usan badges con `bg-emerald-50 text-emerald-700` y `bg-slate-100 text-slate-600`.
 
-### 6.6 Recepción de mercancía
+### 6.6 Liquidación de mercancía
 - Selector **Almacén destino** en los formularios de creación y edición.
 - Se preselecciona el almacén predeterminado.
 - La tabla y el detalle muestran el almacén asociado.

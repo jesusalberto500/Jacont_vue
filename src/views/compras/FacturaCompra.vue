@@ -26,7 +26,7 @@
             class="btn btn-secondary"
             @click="openReceipt(selectedInvoice?.receipt_id)"
           >
-            Ver recepción
+            Ver liquidación
           </button>
           <button
             v-if="view === 'details' && canReceive(selectedInvoice)"
@@ -35,7 +35,7 @@
             :disabled="receiving"
             @click="receiveGoods()"
           >
-            {{ receiving ? 'Creando recepción…' : 'Recibir mercancía' }}
+            {{ receiving ? 'Creando liquidación…' : 'Liquidar mercancía' }}
           </button>
           <button
             v-if="view === 'details' && selectedInvoice?.status !== 'Anulada'"
@@ -171,7 +171,7 @@
                         type="button"
                         class="btn btn-accent btn-sm"
                         :disabled="receiving"
-                        title="Crear recepción de mercancía a partir de esta factura"
+                        title="Crear liquidación de mercancía a partir de esta factura"
                         @click="receiveGoods(invoice)"
                       >Recibir</button>
                       <button type="button" class="btn btn-ghost btn-sm" @click="openPrint(invoice)">Imprimir</button>
@@ -208,7 +208,7 @@
               <div v-if="view === 'details'" class="flex items-center gap-2">
                 <StatusBadge :status="form.status" />
                 <span v-if="selectedInvoice?.receipt_id" class="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                  Recepción #{{ selectedInvoice.receipt_id }}
+                  Liquidación #{{ selectedInvoice.receipt_id }}
                 </span>
               </div>
             </div>
@@ -234,6 +234,20 @@
                   {{ docTypeLabel(form.docType) }}
                 </div>
               </div>
+              <div v-if="!isMercanciaView">
+                <span class="label">{{ isGastoView ? 'Cuenta contable del documento' : 'Cuenta contable para conceptos' }}</span>
+                <AccountSelect
+                  :model-value="form.expenseAccountId"
+                  :disabled="readonly || saving"
+                  :postable="true"
+                  :searchable="false"
+                  :placeholder="isGastoView ? 'Selecciona la cuenta del gasto' : 'Opcional para artículos; obligatoria para conceptos'"
+                  @update:model-value="applyDocumentAccount"
+                />
+                <p class="field-hint">
+                  {{ isGastoView ? 'Obligatoria: afecta directamente la cuenta seleccionada.' : 'Los artículos sin cuenta se tratan como mercancía en tránsito y requieren liquidación separada.' }}
+                </p>
+              </div>
               <div>
                 <label class="label" for="invoice-order">OC origen</label>
                 <select id="invoice-order" v-model="form.ocId" class="select" :disabled="readonly" @change="applyOrder">
@@ -256,6 +270,10 @@
               <div>
                 <label class="label" for="invoice-costs">Costos adicionales</label>
                 <input id="invoice-costs" v-model.number="form.additionalCosts" type="number" min="0" step="0.01" class="input text-right" :disabled="readonly" />
+              </div>
+              <div class="md:col-span-2 xl:col-span-4">
+                <label class="label" for="invoice-comment">Comentario</label>
+                <textarea id="invoice-comment" v-model="form.notes" class="input min-h-[80px]" :disabled="readonly" placeholder="Comentario general de la factura…"></textarea>
               </div>
             </div>
           </section>
@@ -281,7 +299,7 @@
                     <th class="w-28 px-3 py-3 text-center">Cantidad</th>
                     <th class="w-32 px-3 py-3 text-center">Costo unit.</th>
                     <th class="w-32 px-3 py-3 text-center">Descuento</th>
-                    <th v-if="!isMercanciaView" class="w-56 px-3 py-3">Cuenta de gasto</th>
+                    <th v-if="!isMercanciaView" class="w-56 px-3 py-3">Cuenta contable</th>
                     <th class="w-44 px-3 py-3">Impuesto</th>
                     <th class="w-32 px-3 py-3 text-right">Total</th>
                     <th v-if="!readonly" class="w-12 px-3 py-3"></th>
@@ -293,14 +311,28 @@
                       <input :value="item.code" type="text" class="input bg-slate-50 text-xs font-semibold" readonly placeholder="—" tabindex="-1" />
                     </td>
                     <td class="px-3 py-2">
+                      <div v-if="!isGastoView && !readonly" class="mb-1 flex gap-1">
+                        <button
+                          type="button"
+                          class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+                          :class="item.kind === 'articulo' ? 'bg-[#00b3a0] text-white' : 'bg-slate-100 text-slate-500'"
+                          @click="setLineKind(item, 'articulo')"
+                        >Artículo</button>
+                        <button
+                          type="button"
+                          class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+                          :class="item.kind === 'concepto' ? 'bg-[#00b3a0] text-white' : 'bg-slate-100 text-slate-500'"
+                          @click="setLineKind(item, 'concepto')"
+                        >Concepto</button>
+                      </div>
                       <input
-                        v-if="!isMercanciaView && !readonly"
+                        v-if="isGastoView || item.kind === 'concepto'"
                         v-model="item.description"
                         type="text"
                         class="input"
-                        placeholder="Concepto (servicio, alquiler, luz, etc.)"
+                        :disabled="readonly"
+                        :placeholder="isMercanciaView ? 'Concepto capitalizable en inventario' : 'Concepto (servicio, alquiler, luz, etc.)'"
                       />
-                      <input v-else-if="!isMercanciaView" :value="item.product || item.description" type="text" class="input bg-slate-50" readonly />
                       <ArticleSearchInput
                         v-else-if="!readonly"
                         v-model="item.search"
@@ -312,7 +344,7 @@
                     </td>
                     <td class="px-3 py-2">
                       <input
-                        v-if="!isMercanciaView"
+                        v-if="!isMercanciaView || item.kind === 'concepto'"
                         v-model="item.uom"
                         type="text"
                         class="input"
@@ -440,6 +472,15 @@
             </div>
           </section>
 
+          <InvoiceAccountingPreview
+            v-if="view === 'create' || view === 'edit'"
+            :preview="accountingPreview"
+            :error="accountingPreviewError"
+            :loading="accountingPreviewLoading"
+            :ready="accountingPreviewReady"
+            @validate="validateAccounting"
+          />
+
           <section v-if="form.ocId" class="card-padded">
             <h2 class="section-title">Orden asociada</h2>
             <p class="mt-2 text-sm font-bold text-[#273e50]">{{ orderNumber(form.ocId) }}</p>
@@ -454,7 +495,7 @@
         source-type="purchase_invoice"
         :source-id="selectedInvoice.id"
         :source-number="selectedInvoice.invoice_number || `FAC-${String(selectedInvoice.id).padStart(6, '0')}`"
-        subtitle="Orden de compra asociada y recepciones generadas desde esta factura."
+        subtitle="Orden de compra asociada y liquidaciones generadas desde esta factura."
         section-class="mt-5"
       >
         <div class="mt-4 grid gap-5 lg:grid-cols-2">
@@ -470,7 +511,7 @@
           </div>
 
           <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Recepciones</p>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Liquidaciones</p>
             <div class="mt-2 space-y-2">
               <div
                 v-for="receipt in selectedInvoice.related_receipts || []"
@@ -478,13 +519,13 @@
                 class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3"
               >
                 <div>
-                  <p class="text-sm font-medium text-slate-700">Recepción {{ receipt.receipt_number }}</p>
+                  <p class="text-sm font-medium text-slate-700">Liquidación {{ receipt.receipt_number }}</p>
                   <p class="mt-0.5 text-xs text-slate-400">{{ formatDate(receipt.date) }} · {{ money(receipt.receipt_total) }} · {{ receipt.status }}</p>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="openRelatedReceipt(receipt)">Ver</button>
               </div>
               <p v-if="!(selectedInvoice.related_receipts || []).length" class="text-xs text-slate-400">
-                Aún no hay recepciones vinculadas a esta factura.
+                Aún no hay liquidaciones vinculadas a esta factura.
               </p>
             </div>
           </div>
@@ -496,7 +537,7 @@
     <ReasonModal
       :open="!!voidTarget"
       title="Anular factura"
-      :message="`La factura ${voidTarget?.invoice_number || `#${voidTarget?.id || ''}`} quedará oculta y su historial se conservará.`"
+      :message="`La factura ${voidTarget?.invoice_number || `#${voidTarget?.id || ''}`} quedará oculta. Si tiene pagos o cheques aplicados, también se anularán y se conservará el historial.`"
       confirm-label="Anular factura"
       :busy="voiding"
       @cancel="voidTarget = null"
@@ -510,7 +551,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import { notify } from '../../composables/useToast';
-import type { Article, Provider, PurchaseInvoice, PurchaseOrder, PurchaseOrderItem, RelatedReceipt, Tax, UnitOfMeasure } from '../../types';
+import type { AccountingModuleAccount, Article, Provider, PurchaseInvoice, PurchaseOrder, PurchaseOrderItem, RelatedReceipt, Tax, UnitOfMeasure } from '../../types';
 import PageHeader from '../../components/PageHeader.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import EmptyState from '../../components/EmptyState.vue';
@@ -519,12 +560,14 @@ import TaxSearchInput from '../../components/TaxSearchInput.vue';
 import AccountSelect from '../../components/accounting/AccountSelect.vue';
 import FacturaCompraPrint from './FacturaCompraPrint.vue';
 import DocumentRelationsTabs from '../../components/accounting/DocumentRelationsTabs.vue';
+import InvoiceAccountingPreview from '../../components/accounting/InvoiceAccountingPreview.vue';
 import ReasonModal from '../../components/ReasonModal.vue';
 
 type View = 'list' | 'create' | 'edit' | 'details';
 
 interface FormItem {
   key: number;
+  kind: 'articulo' | 'concepto';
   search: string;
   articleId: number | null;
   code: string;
@@ -542,7 +585,7 @@ interface FormItem {
   taxRate: number;
 }
 
-const statuses = ['Pendiente', 'Recibida', 'Pagada', 'Anulada'];
+const statuses = ['Pendiente', 'Recibida', 'Pagada', 'Sobrepagada', 'Anulada'];
 const route = useRoute();
 const router = useRouter();
 const props = defineProps<{ docType?: string }>();
@@ -569,6 +612,11 @@ const statusFilter = ref('');
 const voidTarget = ref<PurchaseInvoice | null>(null);
 const voiding = ref(false);
 let itemKey = 0;
+const defaultExpenseAccountId = ref<number | null>(null);
+const accountingPreview = ref<any>(null);
+const accountingPreviewError = ref('');
+const accountingPreviewLoading = ref(false);
+const accountingPreviewReady = ref(false);
 
 const form = ref(createEmptyForm());
 
@@ -590,9 +638,9 @@ const headerTitle = computed(() => {
 
 const headerSubtitle = computed(() => {
   if (view.value === 'list') {
-    if (isGastoView.value) return 'Registra facturas de gastos de proveedores (servicios, servicios públicos, etc.) con cuenta contable por concepto.';
-    if (isFacturaView.value) return 'Facturas de compra de proveedores, sin recepción de mercancía, con cuenta contable por línea.';
-    return 'Compras de mercancía: el asiento usa Mercancía en tránsito contra Cuentas por pagar; no se selecciona cuenta de gasto por línea.';
+    if (isGastoView.value) return 'Registra facturas de gastos de proveedores con cuenta contable obligatoria; no afectan inventario.';
+    if (isFacturaView.value) return 'Facturas de compra sin recepción: artículos sin cuenta van a Mercancía en tránsito y requieren liquidación separada; conceptos exigen cuenta contable y no generan inventario.';
+    return 'Compra con recepción: la factura aumenta el inventario directamente con la cuenta configurada; no requiere liquidación adicional.';
   }
   if (view.value === 'details') return 'Consulta los montos, impuestos y líneas registradas.';
   return 'Completa los datos fiscales del proveedor y el detalle de la compra.';
@@ -611,6 +659,10 @@ const filteredInvoices = computed(() => {
 const pendingCount = computed(() => filteredInvoices.value.filter((invoice) => invoice.status === 'Pendiente').length);
 const invoicesTotal = computed(() => filteredInvoices.value.reduce((total, invoice) => total + Number(invoice.total_amount || 0), 0));
 
+function defaultLineKind(): 'articulo' | 'concepto' {
+  return isGastoView.value ? 'concepto' : 'articulo';
+}
+
 function createEmptyForm() {
   return {
     id: null as number | null,
@@ -622,14 +674,17 @@ function createEmptyForm() {
     status: 'Pendiente',
     ocId: '' as number | string,
     additionalCosts: 0,
-    items: [newItem()] as FormItem[]
+    notes: '',
+    expenseAccountId: null,
+    items: [newItem(null)] as FormItem[]
   };
 }
 
-function newItem(): FormItem {
+function newItem(expenseAccountId: number | null = null, kind: 'articulo' | 'concepto' = defaultLineKind()): FormItem {
   itemKey += 1;
   return {
     key: itemKey,
+    kind,
     articleId: null,
     code: '',
     product: '',
@@ -639,7 +694,7 @@ function newItem(): FormItem {
     qty: 1,
     price: 0,
     discount: 0,
-    expenseAccountId: null,
+    expenseAccountId,
     factor: 1,
     search: '',
     taxId: null,
@@ -648,8 +703,19 @@ function newItem(): FormItem {
   };
 }
 
-function itemFromInvoice(item: any): FormItem {
-  const base = newItem();
+function applyDocumentAccount(value: number | null) {
+  const previousAccountId = form.value.expenseAccountId;
+  form.value.expenseAccountId = value;
+  for (const item of form.value.items) {
+    if (!item.expenseAccountId || item.expenseAccountId === previousAccountId) {
+      item.expenseAccountId = value;
+    }
+  }
+}
+
+function itemFromInvoice(item: any, fallbackAccountId: number | null = null): FormItem {
+  const kind: 'articulo' | 'concepto' = item.article_id ? 'articulo' : 'concepto';
+  const base = newItem(null, kind);
   return {
     ...base,
     articleId: item.article_id ?? null,
@@ -661,9 +727,11 @@ function itemFromInvoice(item: any): FormItem {
     qty: Number(item.qty_purchased ?? item.qty ?? 0),
     price: Number(item.unit_price ?? item.price ?? 0),
     discount: Number(item.discount_amount ?? 0),
-    expenseAccountId: item.expense_account_id ?? null,
+    expenseAccountId: isMercanciaView.value
+      ? null
+      : (item.expense_account_id ?? (kind === 'concepto' ? fallbackAccountId : null)),
     factor: Number(item.conversion_factor ?? 1),
-    search: [item.article_code, item.article_name].filter(Boolean).join(' - '),
+    search: kind === 'articulo' ? [item.article_code, item.article_name].filter(Boolean).join(' - ') : (item.description || ''),
     taxId: item.tax_id ?? null,
     taxName: item.tax_name || '',
     taxRate: Number(item.tax_rate ?? 0)
@@ -671,7 +739,7 @@ function itemFromInvoice(item: any): FormItem {
 }
 
 function itemFromOrder(item: PurchaseOrderItem): FormItem {
-  const base = newItem();
+  const base = newItem(null, 'articulo');
   const article = articles.value.find((candidate) => String(candidate.code) === String(item.article_code || ''));
   return {
     ...base,
@@ -682,6 +750,7 @@ function itemFromOrder(item: PurchaseOrderItem): FormItem {
     qty: Number(item.qty ?? 0),
     price: Number(item.price ?? 0),
     discount: 0,
+    expenseAccountId: isMercanciaView.value ? null : form.value.expenseAccountId,
     factor: Number(item.conversion_factor ?? 1),
     search: [item.article_code, item.product_name].filter(Boolean).join(' - '),
     taxId: item.tax_id ?? null,
@@ -703,16 +772,21 @@ async function loadInvoices() {
 
 async function loadCatalogs() {
   try {
-    const [providerRows, orderRows, articleRows, uomRows] = await Promise.all([
+    const [providerRows, orderRows, articleRows, uomRows, moduleAccounts] = await Promise.all([
       api.get('/providers'),
       api.get('/purchase-orders'),
       api.get('/articles'),
-      api.get('/uom')
+      api.get('/uom'),
+      api.get('/accounting/module-accounts')
     ]);
     providers.value = providerRows as Provider[];
     orders.value = orderRows as PurchaseOrder[];
     articles.value = articleRows as Article[];
     uomList.value = uomRows as UnitOfMeasure[];
+    const configured = (moduleAccounts as AccountingModuleAccount[]).find(
+      (row) => row.module_code === 'COMPRAS' && row.role === 'EXPENSE'
+    );
+    defaultExpenseAccountId.value = configured?.account_id ?? null;
   } catch (error: any) {
     notify(error.message || 'No se pudieron cargar los catálogos', 'error');
   }
@@ -746,9 +820,12 @@ onMounted(async () => {
 });
 
 function selectArticle(item: FormItem, article: Article) {
+  item.kind = 'articulo';
   item.articleId = article.id;
   item.code = article.code;
   item.product = article.purchase_name || article.name;
+  item.description = '';
+  item.expenseAccountId = null;
   item.baseUom = article.uom_base || 'UN';
   item.uom = item.baseUom;
   item.factor = 1;
@@ -759,9 +836,11 @@ function selectArticle(item: FormItem, article: Article) {
 }
 
 function invalidateItem(item: FormItem) {
+  item.kind = 'articulo';
   item.articleId = null;
   item.code = '';
   item.product = '';
+  item.expenseAccountId = null;
   item.uom = 'UN';
   item.baseUom = 'UN';
   item.factor = 1;
@@ -776,6 +855,7 @@ function clearItem(item: FormItem) {
   item.code = '';
   item.product = '';
   item.description = '';
+  item.expenseAccountId = null;
   item.uom = 'UN';
   item.baseUom = 'UN';
   item.qty = 1;
@@ -785,6 +865,14 @@ function clearItem(item: FormItem) {
   item.taxId = null;
   item.taxName = '';
   item.taxRate = 0;
+}
+
+function setLineKind(item: FormItem, kind: 'articulo' | 'concepto') {
+  if (item.kind === kind) return;
+  clearItem(item);
+  item.kind = kind;
+  item.uom = 'UN';
+  item.baseUom = 'UN';
 }
 
 function selectTax(item: FormItem, tax: Tax) {
@@ -809,7 +897,7 @@ function onUomChange(item: FormItem) {
 }
 
 function addItem() {
-  form.value.items.push(newItem());
+  form.value.items.push(newItem(form.value.expenseAccountId));
 }
 
 function removeItem(index: number) {
@@ -828,6 +916,9 @@ function openCreate() {
   form.value = createEmptyForm();
   selectedInvoice.value = null;
   formError.value = '';
+  accountingPreview.value = null;
+  accountingPreviewError.value = '';
+  accountingPreviewReady.value = false;
   view.value = 'create';
 }
 
@@ -856,9 +947,14 @@ async function viewDetails(invoice: PurchaseInvoice) {
       status: full.status,
       ocId: full.oc_id ?? '',
       additionalCosts: Number(full.additional_costs || 0),
-      items: (full.items || []).map(itemFromInvoice)
+      notes: full.notes || '',
+      expenseAccountId: isMercanciaView.value ? null : (full.expense_account_id ?? null),
+      items: (full.items || []).map((item) => itemFromInvoice(item, isMercanciaView.value ? null : (full.expense_account_id ?? null)))
     };
-    if (!form.value.items.length) form.value.items = [newItem()];
+    if (!form.value.items.length) form.value.items = [newItem(form.value.expenseAccountId)];
+    accountingPreview.value = null;
+    accountingPreviewError.value = '';
+    accountingPreviewReady.value = false;
     view.value = 'details';
   } catch (error: any) {
     notify(error.message || 'No se pudo cargar la factura', 'error');
@@ -883,10 +979,15 @@ async function editInvoice(invoice?: PurchaseInvoice | null) {
       status: full.status,
       ocId: full.oc_id ?? '',
       additionalCosts: Number(full.additional_costs || 0),
-      items: (full.items || []).map(itemFromInvoice)
+      notes: full.notes || '',
+      expenseAccountId: isMercanciaView.value ? null : (full.expense_account_id ?? null),
+      items: (full.items || []).map((item) => itemFromInvoice(item, isMercanciaView.value ? null : (full.expense_account_id ?? null)))
     };
-    if (!form.value.items.length) form.value.items = [newItem()];
+    if (!form.value.items.length) form.value.items = [newItem(form.value.expenseAccountId)];
     formError.value = '';
+    accountingPreview.value = null;
+    accountingPreviewError.value = '';
+    accountingPreviewReady.value = false;
     view.value = 'edit';
   } catch (error: any) {
     notify(error.message || 'No se pudo cargar la factura', 'error');
@@ -900,12 +1001,41 @@ async function applyOrder() {
     const order = await api.get(`/purchase-orders/${orderId}`) as PurchaseOrder;
     form.value.providerId = order.provider_id;
     form.value.date = order.date;
+    form.value.notes = order.notes || '';
     form.value.items = (order.items || []).map(itemFromOrder);
-    if (!form.value.items.length) form.value.items = [newItem()];
+    if (!form.value.items.length) form.value.items = [newItem(form.value.expenseAccountId)];
     notify(`Líneas cargadas desde ${order.order_number}.`, 'info');
   } catch (error: any) {
     notify(error.message || 'No se pudo cargar la orden', 'error');
   }
+}
+
+function buildPayload() {
+  return {
+    doc_type: form.value.docType,
+    provider_id: Number(form.value.providerId),
+    date: form.value.date,
+    invoice_number: form.value.invoiceNumber,
+    status: form.value.status,
+    oc_id: form.value.ocId || null,
+    additional_costs: Number(form.value.additionalCosts || 0),
+    expense_account_id: isMercanciaView.value ? null : (form.value.expenseAccountId || null),
+    notes: form.value.notes,
+    items: form.value.items
+      .filter((item) => item.code || item.articleId || item.description.trim())
+      .map((item) => ({
+        article_id: item.articleId,
+        code: item.code || undefined,
+        description: item.description.trim() || undefined,
+        qty: Number(item.qty),
+        price: Number(item.price),
+        discount_amount: Number(item.discount || 0),
+        expense_account_id: item.expenseAccountId || null,
+        conversion_factor: Number(item.factor) || 1,
+        uom: item.uom,
+        tax_id: item.taxId
+      }))
+  };
 }
 
 function validateForm() {
@@ -923,9 +1053,34 @@ function validateForm() {
     if (!Number.isFinite(Number(item.price)) || Number(item.price) < 0) return `El costo de ${label} no es válido.`;
     if (!Number.isFinite(Number(item.discount)) || Number(item.discount) < 0) return `El descuento de ${label} no es válido.`;
     if (Number(item.discount) > lineGross(item)) return `El descuento de ${label} no puede superar el importe de la línea.`;
-    if (!isMercanciaView.value && !item.expenseAccountId) return `Selecciona la cuenta contable de ${label}.`;
+    const isConceptLine = isGastoView.value || item.kind === 'concepto' || (!item.articleId && !item.code);
+    if (isConceptLine && !item.expenseAccountId && !form.value.expenseAccountId) {
+      return `Selecciona la cuenta contable del concepto ${label}.`;
+    }
   }
   return '';
+}
+
+async function validateAccounting() {
+  accountingPreviewLoading.value = true;
+  accountingPreviewError.value = '';
+  try {
+    const payload = buildPayload();
+    const preview = await api.post('/accounting/invoice-preview', payload) as any;
+    accountingPreview.value = preview;
+    accountingPreviewReady.value = true;
+    if (!preview.balanced) {
+      accountingPreviewError.value = `El asiento no cuadra: debe ${money(preview.debitTotal)} / haber ${money(preview.creditTotal)}.`;
+      return false;
+    }
+    return true;
+  } catch (error: any) {
+    accountingPreview.value = null;
+    accountingPreviewError.value = error.message || 'No se pudo validar el asiento contable.';
+    return false;
+  } finally {
+    accountingPreviewLoading.value = false;
+  }
 }
 
 async function handleSave() {
@@ -934,32 +1089,14 @@ async function handleSave() {
     notify(formError.value, 'warning');
     return;
   }
+  if (!(await validateAccounting())) {
+    notify(accountingPreviewError.value || 'Revisa el asiento contable antes de guardar.', 'warning');
+    return;
+  }
 
   saving.value = true;
   try {
-    const payload = {
-      doc_type: form.value.docType,
-      provider_id: Number(form.value.providerId),
-      date: form.value.date,
-      invoice_number: form.value.invoiceNumber,
-      status: form.value.status,
-      oc_id: form.value.ocId || null,
-      additional_costs: Number(form.value.additionalCosts || 0),
-      items: form.value.items
-        .filter((item) => item.code || item.articleId || item.description.trim())
-        .map((item) => ({
-          article_id: item.articleId,
-          code: item.code || undefined,
-          description: item.description.trim() || undefined,
-          qty: Number(item.qty),
-          price: Number(item.price),
-          discount_amount: Number(item.discount || 0),
-          expense_account_id: item.expenseAccountId || null,
-          conversion_factor: Number(item.factor) || 1,
-          uom: item.uom,
-          tax_id: item.taxId
-        }))
-    };
+    const payload = buildPayload();
 
     let saved: PurchaseInvoice;
     if (view.value === 'edit' && form.value.id) {
@@ -982,9 +1119,11 @@ async function handleSave() {
       status: saved.status,
       ocId: saved.oc_id ?? '',
       additionalCosts: Number(saved.additional_costs || 0),
-      items: (saved.items || []).map(itemFromInvoice)
+      notes: saved.notes || '',
+      expenseAccountId: isMercanciaView.value ? null : (saved.expense_account_id ?? null),
+      items: (saved.items || []).map((item) => itemFromInvoice(item, isMercanciaView.value ? null : (saved.expense_account_id ?? null)))
     };
-    if (!form.value.items.length) form.value.items = [newItem()];
+    if (!form.value.items.length) form.value.items = [newItem(form.value.expenseAccountId)];
     view.value = 'details';
   } catch (error: any) {
     formError.value = error.message || 'No se pudo guardar la factura.';
@@ -1026,7 +1165,9 @@ function findProvider(id: any) {
 function canReceive(invoice?: PurchaseInvoice | null) {
   const target = invoice || selectedInvoice.value;
   if (!target) return false;
-  return (target.doc_type || 'mercancia') === 'mercancia' && !target.receipt_id;
+  const docType = String(target.doc_type || '').toLowerCase();
+  const isSimpleInvoice = ['factura', 'compra', 'simple'].includes(docType);
+  return isSimpleInvoice && !target.receipt_id && target.status !== 'Anulada';
 }
 
 const receiving = ref(false);
@@ -1042,11 +1183,11 @@ async function receiveGoods(invoice?: PurchaseInvoice | null) {
   receiving.value = true;
   try {
     const created = await api.post(`/goods-receipts/from-invoice/${target.id}`, {}) as any;
-    notify('Recepción creada. Confírmala en "Recepción de mercancía" para aumentar el inventario.', 'success');
+    notify('Liquidación creada. Confírmala en "Liquidación de mercancía" para aumentar el inventario.', 'success');
     await loadInvoices();
     router.push({ path: '/inventario/recepciones', query: created?.id ? { open: String(created.id) } : {} });
   } catch (error: any) {
-    notify(error.message || 'No se pudo crear la recepción de mercancía.', 'error');
+    notify(error.message || 'No se pudo crear la liquidación de mercancía.', 'error');
   } finally {
     receiving.value = false;
   }

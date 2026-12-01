@@ -137,8 +137,9 @@ const menu = [
       { label: 'Transferencias entre almacenes', to: '/inventario/transferencias' },
       { label: 'Almacenes', to: '/inventario/almacenes' },
       { label: 'Catálogo de artículos', to: '/inventario/articulos' },
+      { label: 'Costo de artículos', to: '/inventario/costos-articulos' },
       { label: 'Unidades de medida', to: '/inventario/unidades' },
-      { label: 'Recepción de mercancía', to: '/inventario/recepciones' }
+      { label: 'Liquidación de mercancía', to: '/inventario/recepciones' }
     ]
   },
   {

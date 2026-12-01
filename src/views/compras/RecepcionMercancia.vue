@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      :eyebrow="view === 'list' ? 'Inventario' : 'Recepción de mercancía'"
+      :eyebrow="view === 'list' ? 'Inventario' : 'Liquidación de mercancía'"
       :title="headerTitle"
       :subtitle="headerSubtitle"
     >
@@ -10,7 +10,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
           </svg>
-          Nueva recepción
+          Nueva liquidación
         </button>
         <template v-else>
           <button type="button" class="btn btn-secondary" :disabled="busy" @click="backToList">
@@ -44,7 +44,7 @@
             :disabled="busy"
             @click="openEdit(selected)"
           >
-            Editar recepción
+            Editar liquidación
           </button>
           <button
             v-if="view === 'details'"
@@ -71,7 +71,7 @@
             class="btn btn-primary"
             :disabled="busy"
           >
-            {{ busy ? 'Guardando…' : view === 'edit' ? 'Guardar cambios' : 'Guardar recepción' }}
+            {{ busy ? 'Guardando…' : view === 'edit' ? 'Guardar cambios' : 'Guardar liquidación' }}
           </button>
         </template>
       </template>
@@ -82,7 +82,7 @@
       <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div class="stat-card">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Recepciones</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Liquidaciones</p>
             <p class="mt-1 text-2xl font-bold text-[#273e50]">{{ receipts.length }}</p>
           </div>
           <span class="rounded-lg bg-cyan-50 p-2 text-cyan-600">
@@ -121,7 +121,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="listSearch" type="search" class="input pl-9" placeholder="Buscar por recepción, proveedor o factura…" />
+            <input v-model="listSearch" type="search" class="input pl-9" placeholder="Buscar por liquidación, proveedor o factura…" />
           </div>
           <div class="flex items-center gap-2">
             <label class="sr-only" for="receipt-status-filter">Estado</label>
@@ -141,7 +141,7 @@
           <table class="table-base min-w-[920px]">
             <thead>
               <tr>
-                <th>Recepción #</th>
+                <th>Liquidación #</th>
                 <th>Factura</th>
                 <th>Proveedor</th>
                 <th>Almacén</th>
@@ -155,14 +155,14 @@
             </thead>
             <tbody>
               <tr v-if="loadingList">
-                <td colspan="10" class="empty-row">Cargando recepciones…</td>
+                <td colspan="10" class="empty-row">Cargando liquidaciones…</td>
               </tr>
               <tr v-else-if="!filteredReceipts.length">
                 <td colspan="10" class="p-0">
                   <EmptyState
-                    :title="listSearch || statusFilter ? 'Sin coincidencias' : 'No hay recepciones de mercancía'"
-                    :description="listSearch || statusFilter ? 'Ajusta la búsqueda o el filtro de estado.' : 'Crea una recepción desde una factura de compra (botón «Recibir») o regístrala de forma independiente.'"
-                    action-label="Nueva recepción"
+                    :title="listSearch || statusFilter ? 'Sin coincidencias' : 'No hay liquidaciones de mercancía'"
+                    :description="listSearch || statusFilter ? 'Ajusta la búsqueda o el filtro de estado.' : 'Crea una liquidación desde una factura de compra (botón «Liquidar mercancía») o regístrala de forma independiente.'"
+                    action-label="Nueva liquidación"
                     @action="openCreate"
                   />
                 </td>
@@ -218,7 +218,7 @@
       <section class="card card-padded">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Recepción</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Liquidación</p>
             <h2 class="mt-1 text-2xl font-bold text-[#273e50]">{{ selected.receipt_number }}</h2>
             <div class="mt-2 flex items-center gap-2">
               <StatusBadge :status="selected.status" />
@@ -253,18 +253,18 @@
             <dd class="mt-1 text-lg font-semibold text-amber-700">{{ money(expenseTotal) }}</dd>
           </div>
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Total costo recepción</dt>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Total costo liquidación</dt>
             <dd class="mt-1 text-xl font-bold text-[#273e50]">{{ money(receiptTotal) }}</dd>
           </div>
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Notas</dt>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Comentario</dt>
             <dd class="mt-1 text-sm text-slate-600">{{ selected.notes || '—' }}</dd>
           </div>
         </div>
       </section>
 
       <section class="card">
-        <h2 class="section-title px-5 pt-5">Artículos recibidos</h2>
+        <h2 class="section-title px-5 pt-5">Artículos liquidados</h2>
         <div class="overflow-x-auto">
           <table class="table-base min-w-[980px]">
             <thead>
@@ -307,7 +307,7 @@
           <div>
             <h2 class="section-title">Facturas de gasto aplicadas</h2>
             <p class="mt-1 text-xs text-slate-400">
-              Se prorratean al costo sin impuestos. Si la recepción está confirmada, se recalcula el CPP.
+              Se prorratean al costo sin impuestos. Si la liquidación está confirmada, se recalcula el CPP.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -330,22 +330,18 @@
                 <th>Proveedor</th>
                 <th>Fecha</th>
                 <th class="text-right">Base sin impuesto</th>
-                <th class="text-right">ITBIS</th>
-                <th class="text-right">Total factura</th>
                 <th class="text-right">Acciones</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!(selected.expenses || []).length">
-                <td colspan="7" class="empty-row">Sin facturas de gasto asociadas</td>
+                <td colspan="5" class="empty-row">Sin facturas de gasto asociadas</td>
               </tr>
               <tr v-for="invoice in selected.expenses" :key="invoice.id">
                 <td class="font-semibold text-slate-800">{{ invoice.invoice_number || `Gasto #${invoice.id}` }}</td>
                 <td>{{ invoice.provider_name || '—' }}</td>
                 <td>{{ formatDate(invoice.date) }}</td>
                 <td class="text-right font-semibold text-amber-700">{{ money(expenseInvoiceCost(invoice)) }}</td>
-                <td class="text-right">{{ money(invoice.tax_amount) }}</td>
-                <td class="text-right">{{ money(invoice.total_amount) }}</td>
                 <td class="text-right">
                   <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="removeExpense(invoice)">
                     Quitar
@@ -363,14 +359,14 @@
     <form v-if="view === 'create' || view === 'edit'" id="receipt-form" class="space-y-6" @submit.prevent="handleSave(false)">
       <!-- RECEPCIÓN DESDE ORDEN DE COMPRA: solo se editan las cantidades recibidas -->
       <section v-if="quantityOnly" class="card card-padded">
-        <h2 class="section-title">Recepción desde orden de compra</h2>
+        <h2 class="section-title">Liquidación desde orden de compra</h2>
         <p class="mt-2 text-sm text-slate-500">
-          Esta recepción se generó desde una orden de compra. Solo puedes editar la cantidad que recibes de cada
+          Esta liquidación se generó desde una orden de compra. Solo puedes editar la cantidad que recibes de cada
           artículo; el costo unitario se toma de la orden y no se modifica aquí.
         </p>
         <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div>
-            <span class="label">Recepción</span>
+            <span class="label">Liquidación</span>
             <div class="flex h-[42px] items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-600">
               {{ form.id ? form.receiptNumber : 'Se asignará al guardar' }}
             </div>
@@ -394,7 +390,7 @@
             </select>
           </div>
           <div class="md:col-span-2 xl:col-span-1">
-            <label class="label" for="receipt-notes-oc">Notas</label>
+            <label class="label" for="receipt-notes-oc">Comentario</label>
             <input id="receipt-notes-oc" v-model="form.notes" type="text" class="input" placeholder="Ej. flete incluido, daños, etc." />
           </div>
         </div>
@@ -403,7 +399,7 @@
         <h2 class="section-title">Datos generales</h2>
         <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div>
-            <span class="label">Recepción</span>
+            <span class="label">Liquidación</span>
             <div class="flex h-[42px] items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-600">
               {{ form.id ? form.receiptNumber : 'Se asignará al guardar' }}
             </div>
@@ -427,7 +423,7 @@
             </select>
           </div>
           <div class="md:col-span-2 xl:col-span-1">
-            <label class="label" for="receipt-notes">Notas</label>
+            <label class="label" for="receipt-notes">Comentario</label>
             <input id="receipt-notes" v-model="form.notes" type="text" class="input" placeholder="Ej. flete incluido, daños, etc." />
           </div>
         </div>
@@ -522,7 +518,7 @@
           <div>
             <h2 class="section-title">Facturas de gasto</h2>
             <p class="mt-1 text-xs text-slate-400">
-              Marca las facturas de gasto que se cargarán en esta recepción; solo las marcadas quedarán asociadas.
+              Marca las facturas de gasto que se cargarán en esta liquidación; solo las marcadas quedarán asociadas.
             </p>
           </div>
           <div class="text-right">
@@ -540,13 +536,11 @@
                 <th>Proveedor</th>
                 <th>Fecha</th>
                 <th class="text-right">Base sin impuesto</th>
-                <th class="text-right">ITBIS</th>
-                <th class="text-right">Total factura</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!selectableExpenses.length">
-                <td colspan="7" class="empty-row">No hay facturas de gasto disponibles para seleccionar.</td>
+                <td colspan="5" class="empty-row">No hay facturas de gasto disponibles para seleccionar.</td>
               </tr>
               <tr
                 v-for="invoice in selectableExpenses"
@@ -566,8 +560,6 @@
                 <td>{{ invoice.provider_name || '—' }}</td>
                 <td>{{ formatDate(invoice.date) }}</td>
                 <td class="text-right font-semibold text-amber-700">{{ money(expenseInvoiceCost(invoice)) }}</td>
-                <td class="text-right">{{ money(invoice.tax_amount) }}</td>
-                <td class="text-right">{{ money(invoice.total_amount) }}</td>
               </tr>
             </tbody>
           </table>
@@ -581,7 +573,7 @@
       source-type="goods_receipt"
       :source-id="selected.id"
       :source-number="selected.receipt_number"
-      subtitle="Orden de compra y factura de origen de esta recepción."
+      subtitle="Orden de compra y factura de origen de esta liquidación."
       section-class="mt-5"
     >
       <div class="mt-4 grid gap-5 lg:grid-cols-2">
@@ -592,7 +584,7 @@
               <p class="text-sm font-medium text-slate-700">OC {{ selected.order_number }}</p>
               <button type="button" class="btn btn-secondary btn-sm mt-2" @click="openRelatedOrder()">Ver orden</button>
             </template>
-            <p v-else class="text-xs text-slate-400">Esta recepción no tiene orden de compra asociada.</p>
+            <p v-else class="text-xs text-slate-400">Esta liquidación no tiene orden de compra asociada.</p>
           </div>
         </div>
 
@@ -603,11 +595,20 @@
               <p class="text-sm font-medium text-slate-700">Factura {{ selected.invoice_number || '#' + selected.purchase_invoice_id }}</p>
               <button type="button" class="btn btn-secondary btn-sm mt-2" @click="openRelatedInvoice()">Ver factura</button>
             </template>
-            <p v-else class="text-xs text-slate-400">Esta recepción no tiene factura de compra asociada.</p>
+            <p v-else class="text-xs text-slate-400">Esta liquidación no tiene factura de compra asociada.</p>
           </div>
         </div>
       </div>
     </DocumentRelationsTabs>
+
+    <InvoiceAccountingPreview
+      v-if="view === 'details' && selected"
+      :preview="receiptAccountingPreview"
+      :error="receiptAccountingError"
+      :loading="receiptAccountingLoading"
+      :ready="receiptAccountingReady"
+      @validate="validateReceiptAccounting"
+    />
 
     <RecepcionMercanciaPrint :open="!!printData" :data="printData" @close="printData = null" />
   </div>
@@ -625,6 +626,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import ArticleSearchInput from '../../components/ArticleSearchInput.vue';
 import RecepcionMercanciaPrint from './RecepcionMercanciaPrint.vue';
 import DocumentRelationsTabs from '../../components/accounting/DocumentRelationsTabs.vue';
+import InvoiceAccountingPreview from '../../components/accounting/InvoiceAccountingPreview.vue';
 
 type View = 'list' | 'create' | 'edit' | 'details';
 
@@ -667,32 +669,36 @@ const providers = ref<Provider[]>([]);
 const selectedExpenseId = ref<number | string>('');
 const printData = ref<any>(null);
 const printing = ref(false);
+const receiptAccountingPreview = ref<any>(null);
+const receiptAccountingError = ref('');
+const receiptAccountingLoading = ref(false);
+const receiptAccountingReady = ref(false);
 const loadingList = ref(false);
 const busy = ref(false);
 const formError = ref('');
 const keyCounter = ref(0);
-/** true cuando la recepción se generó desde una orden de compra: solo se editan cantidades */
+/** true cuando la liquidación se generó desde una orden de compra: solo se editan cantidades */
 const quantityOnly = ref(false);
 
 const form = ref<ReceiptForm>(createEmptyForm());
 
 const headerTitle = computed(() => {
   switch (view.value) {
-    case 'create': return 'Nueva recepción de mercancía';
-    case 'edit': return 'Editar recepción de mercancía';
-    case 'details': return `Recepción ${selected.value?.receipt_number || ''}`;
-    default: return 'Recepciones de mercancía';
+    case 'create': return 'Nueva liquidación de mercancía';
+    case 'edit': return 'Editar liquidación de mercancía';
+    case 'details': return `Liquidación ${selected.value?.receipt_number || ''}`;
+    default: return 'Liquidaciones de mercancía';
   }
 });
 
 const headerSubtitle = computed(() => {
   switch (view.value) {
-    case 'create': return 'Registra una entrada de almacén. Las facturas de compra generan su recepción con el botón «Recibir».';
+    case 'create': return 'Registra una entrada de almacén. Las facturas de compra generan su liquidación con el botón «Liquidar mercancía».';
     case 'edit':
       return quantityOnly.value
-        ? 'Recepción generada desde una orden de compra: solo se editan las cantidades recibidas. El costo se toma de la orden.'
+        ? 'Liquidación generada desde una orden de compra: solo se editan las cantidades recibidas. El costo se toma de la orden.'
         : 'Ajusta cantidades y costos. Al confirmar, el inventario se actualiza con promedio ponderado.';
-    case 'details': return 'Detalle de la recepción, facturas de gasto aplicadas e impacto en inventario.';
+    case 'details': return 'Detalle de la liquidación, facturas de gasto aplicadas e impacto en inventario.';
     default: return 'Documentos de entrada que aumentan el inventario (stock, gastos y CPP de los artículos).';
   }
 });
@@ -732,8 +738,8 @@ const selectedExpenseTotal = computed(() =>
   form.value.selectedExpenses.reduce((sum, invoice) => sum + expenseInvoiceCost(invoice), 0)
 );
 
-// Gastos que aparecen en la tabla del formulario: disponibles (sin recepción)
-// más los ya vinculados a la recepción que se está editando (pre-marcados).
+// Gastos que aparecen en la tabla del formulario: disponibles (sin liquidación)
+// más los ya vinculados a la liquidación que se está editando (pre-marcados).
 const selectableExpenses = computed(() =>
   expenseInvoices.value.filter(
     (invoice) =>
@@ -784,7 +790,7 @@ async function loadReceipts() {
   try {
     receipts.value = await api.get('/goods-receipts') as GoodsReceipt[];
   } catch (error: any) {
-    notify(error.message || 'No se pudieron cargar las recepciones', 'error');
+    notify(error.message || 'No se pudieron cargar las liquidaciones', 'error');
   } finally {
     loadingList.value = false;
   }
@@ -918,18 +924,38 @@ async function openPrint(receipt?: GoodsReceipt | null) {
   if (!receipt) return;
   printing.value = true;
   try {
-    const full = receipt.items?.length ? receipt : await fetchReceipt(receipt.id);
+    const [full, moduleAccounts] = await Promise.all([
+      receipt.items?.length ? Promise.resolve(receipt) : fetchReceipt(receipt.id),
+      api.get('/accounting/module-accounts') as Promise<any[]>
+    ]);
     let provider = providers.value.find((candidate) => candidate.name === full.provider_name) || null;
-    let invoiceBase = Number(full.invoice_total || 0);
+    let invoiceBase = full.purchase_invoice_id
+      ? Number(full.invoice_total || 0)
+      : Number(full.merchandise_total || (full.items || []).reduce((sum, item) => sum + Number(item.total_line || 0), 0));
     if (full.purchase_invoice_id) {
       try {
-        const invoice = await api.get(`/purchase-invoices/${full.purchase_invoice_id}`) as PurchaseInvoice & { provider_id?: number };
+        const invoice = await api.get(`/purchase-invoices/${full.purchase_invoice_id}`) as PurchaseInvoice & { provider_id?: number; items?: any[] };
         provider = findProvider(invoice.provider_id) || provider;
-        invoiceBase = Number(invoice.base_amount || 0) + Number(invoice.additional_costs || 0);
+        const docType = String(invoice.doc_type || '').toLowerCase();
+        if (['factura', 'compra', 'simple'].includes(docType)) {
+          const grossBase = Number(invoice.base_amount || 0) + Number(invoice.discount_total || 0);
+          const grniItems = (invoice.items || []).filter((item) => item.article_id && !item.expense_account_id);
+          const articleBase = grniItems.reduce((sum, item) => sum + Number(item.total_line || 0) + Number(item.discount_amount || 0), 0);
+          invoiceBase = articleBase + (grossBase > 0 ? Number(invoice.additional_costs || 0) * articleBase / grossBase : 0);
+        } else {
+          invoiceBase = Number(invoice.base_amount || 0) + Number(invoice.additional_costs || 0);
+        }
       } catch {
         provider = provider || null;
       }
     }
+    const findAccountCode = (moduleCode: string, role: string) =>
+      (moduleAccounts || []).find((row: any) => row.module_code === moduleCode && row.role === role)?.code || '';
+    const accountCodes = {
+      inventory: findAccountCode('INVENTARIO', 'INVENTORY'),
+      grni: findAccountCode('COMPRAS', 'GRNI'),
+      expense: findAccountCode('COMPRAS', 'EXPENSE')
+    };
     const allMovements = await api.get('/accounting/movements?source_type=goods_receipt') as any[];
     const lines = (allMovements || []).filter((line) => Number(line.source_id) === Number(full.id));
     let accounting: any = null;
@@ -946,11 +972,12 @@ async function openPrint(receipt?: GoodsReceipt | null) {
       provider,
       providerName: full.provider_name || provider?.name || '',
       invoiceBase,
+      accountCodes,
       accounting,
       generatedAt: new Date()
     };
   } catch (error: any) {
-    notify(error.message || 'No se pudo preparar la impresión de la recepción', 'error');
+    notify(error.message || 'No se pudo preparar la impresión de la liquidación', 'error');
   } finally {
     printing.value = false;
   }
@@ -961,9 +988,12 @@ async function openDetails(receipt: GoodsReceipt) {
     const full = await fetchReceipt(receipt.id);
     selected.value = full;
     selectedExpenseId.value = '';
+    receiptAccountingPreview.value = null;
+    receiptAccountingError.value = '';
+    receiptAccountingReady.value = false;
     view.value = 'details';
   } catch (error: any) {
-    notify(error.message || 'No se pudo cargar la recepción', 'error');
+    notify(error.message || 'No se pudo cargar la liquidación', 'error');
   }
 }
 
@@ -997,11 +1027,11 @@ async function openEdit(receipt: GoodsReceipt) {
       selectedExpenses: (full.expenses || []).slice()
     };
     if (!form.value.items.length) form.value.items.push(newItem());
-    // La recepción creada desde una orden de compra solo edita cantidades
+    // La liquidación creada desde una orden de compra solo edita cantidades
     quantityOnly.value = Boolean(full.purchase_order_id) && !full.purchase_invoice_id;
     view.value = 'edit';
   } catch (error: any) {
-    notify(error.message || 'No se pudo cargar la recepción para editar', 'error');
+    notify(error.message || 'No se pudo cargar la liquidación para editar', 'error');
   }
 }
 
@@ -1068,17 +1098,44 @@ async function handleSave(confirm: boolean) {
     }
     notify(
       confirm
-        ? 'Recepción confirmada. Inventario actualizado (stock y CPP).'
-        : 'Recepción guardada. Confírmala para aumentar el inventario.',
+        ? 'Liquidación confirmada. Inventario actualizado (stock y CPP).'
+        : 'Liquidación guardada. Confírmala para aumentar el inventario.',
       'success'
     );
     selected.value = saved;
     view.value = 'details';
     await loadReceipts();
   } catch (error: any) {
-    notify(error.message || 'No se pudo guardar la recepción', 'error');
+    notify(error.message || 'No se pudo guardar la liquidación', 'error');
   } finally {
     busy.value = false;
+  }
+}
+
+async function validateReceiptAccounting(receipt: GoodsReceipt | null = selected.value) {
+  if (!receipt) return false;
+  receiptAccountingLoading.value = true;
+  receiptAccountingError.value = '';
+  try {
+    const preview = await api.post('/accounting/invoice-preview', {
+      source_type: 'goods_receipt',
+      id: receipt.id,
+      date: receipt.date,
+      receipt_number: receipt.receipt_number
+    }) as any;
+    receiptAccountingPreview.value = preview;
+    receiptAccountingReady.value = true;
+    if (!preview.balanced) {
+      receiptAccountingError.value = `El asiento no cuadra: debe ${money(preview.debitTotal)} / haber ${money(preview.creditTotal)}.`;
+      return false;
+    }
+    return true;
+  } catch (error: any) {
+    receiptAccountingPreview.value = null;
+    receiptAccountingError.value = error.message || 'No se pudo validar el asiento de la liquidación.';
+    return false;
+  } finally {
+    receiptAccountingLoading.value = false;
   }
 }
 
@@ -1086,6 +1143,10 @@ async function confirmReceipt(receipt: GoodsReceipt) {
   busy.value = true;
   try {
     const full = await fetchReceipt(receipt.id);
+    if (!(await validateReceiptAccounting(full))) {
+      notify(receiptAccountingError.value || 'Revisa el asiento contable de la liquidación.', 'warning');
+      return;
+    }
     const payload = {
       date: full.date,
       notes: full.notes || '',
@@ -1100,12 +1161,12 @@ async function confirmReceipt(receipt: GoodsReceipt) {
       }))
     };
     const saved = (await api.put(`/goods-receipts/${full.id}`, payload)) as GoodsReceipt;
-    notify('Recepción confirmada. Inventario actualizado (stock y CPP).', 'success');
+    notify('Liquidación confirmada. Inventario actualizado (stock y CPP).', 'success');
     selected.value = saved;
     if (view.value === 'list') view.value = 'details';
     await loadReceipts();
   } catch (error: any) {
-    notify(error.message || 'No se pudo confirmar la recepción', 'error');
+    notify(error.message || 'No se pudo confirmar la liquidación', 'error');
   } finally {
     busy.value = false;
   }
@@ -1139,7 +1200,7 @@ async function addExpense() {
     notify(
       updated.status === 'Recibida'
         ? 'Factura de gasto asociada. Costo y CPP recalculados.'
-        : 'Factura de gasto asociada a la recepción.',
+        : 'Factura de gasto asociada a la liquidación.',
       'success'
     );
     await Promise.all([loadReceipts(), loadExpenseInvoices()]);
@@ -1153,7 +1214,7 @@ async function addExpense() {
 async function removeExpense(invoice: PurchaseInvoice) {
   if (!selected.value) return;
   const label = invoice.invoice_number || `#${invoice.id}`;
-  if (!window.confirm(`¿Quitar la factura de gasto ${label} de esta recepción?`)) return;
+  if (!window.confirm(`¿Quitar la factura de gasto ${label} de esta liquidación?`)) return;
 
   busy.value = true;
   try {
@@ -1164,7 +1225,7 @@ async function removeExpense(invoice: PurchaseInvoice) {
     notify(
       updated.status === 'Recibida'
         ? 'Factura de gasto retirada. Costo y CPP recalculados.'
-        : 'Factura de gasto retirada de la recepción.',
+        : 'Factura de gasto retirada de la liquidación.',
       'success'
     );
     await Promise.all([loadReceipts(), loadExpenseInvoices()]);
@@ -1179,21 +1240,21 @@ async function removeReceipt(receipt: GoodsReceipt) {
   const label = receipt.receipt_number || `#${receipt.id}`;
   const warning =
     receipt.status === 'Recibida'
-      ? `¿Eliminar la recepción ${label}? Se revertirá el stock y el CPP de los artículos afectados.`
-      : `¿Eliminar la recepción ${label}?`;
+      ? `¿Eliminar la liquidación ${label}? Se revertirá el stock y el CPP de los artículos afectados.`
+      : `¿Eliminar la liquidación ${label}?`;
   if (!window.confirm(warning)) return;
 
   busy.value = true;
   try {
     await api.delete(`/goods-receipts/${receipt.id}`);
-    notify('Recepción eliminada.', 'success');
+    notify('Liquidación eliminada.', 'success');
     if (selected.value?.id === receipt.id) {
       selected.value = null;
     }
     view.value = 'list';
     await loadReceipts();
   } catch (error: any) {
-    notify(error.message || 'No se pudo eliminar la recepción', 'error');
+    notify(error.message || 'No se pudo eliminar la liquidación', 'error');
   } finally {
     busy.value = false;
   }

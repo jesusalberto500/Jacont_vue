@@ -41,7 +41,7 @@
             <label class="label" for="movement-type">Tipo</label>
             <select id="movement-type" v-model="movementType" class="select" @change="loadMovements">
               <option value="">Todos</option>
-              <option value="entrada_recepcion">Entrada por recepción</option>
+              <option value="entrada_recepcion">Entrada por liquidación</option>
               <option value="saldo_inicial">Saldo inicial</option>
               <option value="salida_ajuste">Salida de inventario</option>
               <option value="salida_venta">Despacho de venta</option>
@@ -184,7 +184,7 @@ function movementTypeLabel(value?: string | null) {
   if (value === 'salida_venta') return 'Despacho de venta';
   if (value === 'transferencia_salida') return 'Transferencia (salida)';
   if (value === 'transferencia_entrada') return 'Transferencia (entrada)';
-  if (value === 'entrada_recepcion') return 'Entrada por recepción';
+  if (value === 'entrada_recepcion') return 'Entrada por liquidación';
   return 'Otro movimiento';
 }
 

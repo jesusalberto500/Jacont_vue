@@ -1,7 +1,7 @@
-# SQL — Módulo Recepciones de Mercancía (próximo paso)
+# SQL — Módulo Liquidaciones de Mercancía (próximo paso)
 
-Documento de trabajo para el próximo paso del módulo de inventario/recepciones:
-hacer que el listado de recepciones soporte **búsqueda, filtro por estado y
+Documento de trabajo para el próximo paso del módulo de inventario/liquidaciones:
+hacer que el listado de liquidaciones soporte **búsqueda, filtro por estado y
 indicadores (stat cards)** a nivel de base de datos (hoy se hace en el
 frontend sobre el listado completo).
 
@@ -83,7 +83,7 @@ defensiva del backend (`ensureColumn`): ejecutar y capturar el error
 `ER_DUP_KEYNAME (1061)`, o usar el siguiente bloque (seguro de re-ejecución):
 
 ```sql
--- Índices para el listado/filtro de recepciones
+-- Índices para el listado/filtro de liquidaciones
 CREATE INDEX idx_goods_receipts_status ON goods_receipts (status);
 CREATE INDEX idx_goods_receipts_date   ON goods_receipts (date);
 CREATE INDEX idx_gri_goods_receipt_id  ON goods_receipt_items (goods_receipt_id);
@@ -142,7 +142,7 @@ Respuesta esperada:
 ```
 
 Notas:
-- `total_cost` suma mercancía + gastos de todas las recepciones (igual que
+- `total_cost` suma mercancía + gastos de todas las liquidaciones (igual que
   `costoTotal` del frontend).
 - `COUNT(*)`/`SUM` llegan como strings en el pool actual (`decimalNumbers` no
   está activo); el frontend ya usa `Number()` donde hace matemáticas.
@@ -249,14 +249,14 @@ ORDER BY r.date DESC, r.id DESC;
 
 Criterios de aceptación:
 1. `GET /api/goods-receipts?q=<texto>&status=<estado>` devuelve solo las
-   recepciones que coinciden (y el listado completo sin parámetros, sin
+   liquidaciones que coinciden (y el listado completo sin parámetros, sin
    regresión).
 2. `GET /api/goods-receipts/stats` devuelve `total_receipts`,
    `pending_receipts` y `total_cost` consistentes con el listado.
 3. `EXPLAIN` del listado filtrado usa `idx_goods_receipts_status` cuando hay
    filtro por estado.
-4. La interfaz de recepciones (mismas stat cards, búsqueda y filtro que
-   Compras) carga desde el servidor en < 500 ms con ~1.000 recepciones.
+4. La interfaz de liquidaciones (mismas stat cards, búsqueda y filtro que
+   Compras) carga desde el servidor en < 500 ms con ~1.000 liquidaciones.
 
 ## 6. Alcance fuera de este paso
 

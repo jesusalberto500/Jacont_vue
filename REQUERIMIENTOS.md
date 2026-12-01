@@ -18,8 +18,8 @@ JACONT es un sistema ERP para la gestión de compras, inventarios, ventas y teso
 
 - Órdenes de compra: listado, filtros, creación, edición, detalle e impresión.
 - Facturas simples: registro de compra sin afectar inventario.
-- Facturas con recepción: registro de compra que permite generar una recepción de mercancía.
-- Facturas de gasto: gastos generales o costos asociados a una recepción.
+- Facturas con recepción: registro de compra que aumenta el inventario directamente.
+- Facturas de gasto: gastos generales o costos asociados a una liquidación de mercancía.
 - Proveedores: CRUD completo.
 - Herencia desde orden de compra a factura simple o con recepción.
 
@@ -29,8 +29,8 @@ JACONT es un sistema ERP para la gestión de compras, inventarios, ventas y teso
 - Catálogo de almacenes con almacén predeterminado.
 - Stock y CPP por almacén.
 - Inventario consolidado y filtrable por almacén.
-- Movimientos de entrada, salida y transferencia: recepción, saldo inicial, mermas y ajustes.
-- Recepción de mercancía desde factura, desde orden de compra o independiente.
+- Movimientos de entrada, salida y transferencia: liquidación, saldo inicial, mermas y ajustes.
+- Liquidación de mercancía desde factura, desde orden de compra o independiente.
 - Salidas de inventario por merma, daño, consumo o ajuste negativo, valorizadas al CPP.
 - Transferencias entre almacenes con conservación del costo y recálculo del CPP destino.
 - Selección de unidad de medida por línea con conversión automática a unidad base.
@@ -64,7 +64,7 @@ JACONT es un sistema ERP para la gestión de compras, inventarios, ventas y teso
 | Tipo | Descripción | Inventario |
 | :--- | :--- | :--- |
 | `factura` | Factura simple, sin recepción | No |
-| `mercancia` | Factura con recepción de mercancía | Sí, al confirmar recepción |
+| `mercancia` | Factura con recepción de mercancía | Sí, al guardar |
 | `gasto` | Factura de gasto | No directamente |
 
 ## 5. Rutas del frontend
@@ -127,15 +127,15 @@ JACONT es un sistema ERP para la gestión de compras, inventarios, ventas y teso
 
 ## 7. Reglas de negocio
 
-- Cada recepción tiene un único almacén destino.
+- Cada liquidación tiene un único almacén destino.
 - Si no se especifica almacén, se usa el predeterminado.
 - Debe existir un almacén predeterminado.
-- No se puede eliminar un almacén con recepciones, stock o movimientos.
+- No se puede eliminar un almacén con liquidaciones, stock o movimientos.
 - No se puede eliminar el almacén predeterminado.
-- El stock se aplica al confirmar la recepción.
-- Al editar o eliminar una recepción confirmada se revierte el stock anterior.
+- El stock se aplica al confirmar la liquidación.
+- Al editar o eliminar una liquidación confirmada se revierte el stock anterior.
 - El CPP se calcula por almacén y se consolida en el artículo.
-- Las facturas de gasto asociadas a una recepción se prorratean por línea sobre la base imponible.
+- Las facturas de gasto asociadas a una liquidación se prorratean por línea sobre la base imponible.
 - El ITBIS no se incluye en el costo de inventario.
 - Los totales se recalculan en el backend.
 - Las cantidades recibidas pueden diferir de las facturadas.
@@ -163,7 +163,7 @@ JACONT es un sistema ERP para la gestión de compras, inventarios, ventas y teso
 | Facturas simples | Implementado |
 | Facturas con recepción | Implementado |
 | Facturas de gasto | Implementado |
-| Recepción de mercancía | Implementado |
+| Liquidación de mercancía | Implementado |
 | Almacenes | Implementado |
 | Inventario por almacén | Implementado |
 | Movimientos de almacén | Implementado |

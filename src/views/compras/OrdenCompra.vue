@@ -46,7 +46,7 @@
             :disabled="busyReceipt"
             @click="openReceipt(selectedOrder)"
           >
-            {{ busyReceipt ? 'Creando…' : selectedOrder?.receipt_id ? 'Ver recepción' : 'Recepción de mercancía' }}
+            {{ busyReceipt ? 'Creando…' : selectedOrder?.receipt_id ? 'Ver liquidación' : 'Liquidación de mercancía' }}
           </button>
           <button v-if="view === 'details'" type="button" class="btn btn-primary" @click="editOrder">
             Editar orden
@@ -203,6 +203,10 @@
                 <select id="order-status" v-model="form.status" class="select" :disabled="readonly">
                   <option v-for="status in statuses" :key="status" :value="status">{{ status }}</option>
                 </select>
+              </div>
+              <div class="md:col-span-3">
+                <label class="label" for="order-comment">Comentario</label>
+                <textarea id="order-comment" v-model="form.notes" class="input min-h-[80px]" :disabled="readonly" placeholder="Comentario general de la orden…"></textarea>
               </div>
             </div>
           </section>
@@ -375,7 +379,7 @@
               </div>
               <div class="flex items-center justify-between gap-3">
                 <div>
-                  <p class="font-medium text-slate-700">Recepción de mercancía</p>
+                  <p class="font-medium text-slate-700">Liquidación de mercancía</p>
                   <p class="mt-0.5 text-xs text-slate-400">
                     {{ selectedOrder.receipt_id ? selectedOrder.receipt_number : 'Aún no se generó desde esta orden.' }}
                   </p>
@@ -399,7 +403,7 @@
                 </button>
               </div>
               <p class="text-xs text-slate-400">
-                La recepción creada desde una orden de compra solo edita las cantidades recibidas; el costo se toma de la orden.
+                La liquidación creada desde una orden de compra solo edita las cantidades recibidas; el costo se toma de la orden.
               </p>
             </div>
           </section>
@@ -423,7 +427,7 @@
       <DocumentRelationsTabs
         v-if="view === 'details' && selectedOrder"
         :source-number="form.number"
-        subtitle="Facturas de compra y recepciones de mercancía generadas desde esta orden."
+        subtitle="Facturas de compra y liquidaciones de mercancía generadas desde esta orden."
         section-class="mt-5"
       >
         <div class="mt-4 grid gap-5 lg:grid-cols-2">
@@ -461,7 +465,7 @@
 
           <div>
             <div class="flex items-center justify-between">
-              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Recepciones</p>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Liquidaciones</p>
               <button
                 v-if="!(selectedOrder.related_receipts || []).length"
                 type="button"
@@ -478,13 +482,13 @@
                 class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3"
               >
                 <div>
-                  <p class="text-sm font-medium text-slate-700">Recepción {{ receipt.receipt_number }}</p>
+                  <p class="text-sm font-medium text-slate-700">Liquidación {{ receipt.receipt_number }}</p>
                   <p class="mt-0.5 text-xs text-slate-400">{{ formatDate(receipt.date) }} · {{ money(receipt.receipt_total) }} · {{ receipt.status }}</p>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="openRelatedReceipt(receipt)">Ver</button>
               </div>
               <p v-if="!(selectedOrder.related_receipts || []).length" class="text-xs text-slate-400">
-                Aún no hay recepciones relacionadas con esta orden.
+                Aún no hay liquidaciones relacionadas con esta orden.
               </p>
             </div>
           </div>
@@ -585,6 +589,7 @@ function createEmptyForm() {
     providerId: '' as number | string,
     date: new Date().toISOString().slice(0, 10),
     status: 'Abierta',
+    notes: '',
     items: [newItem()] as FormItem[]
   };
 }
@@ -762,6 +767,7 @@ async function viewDetails(order: PurchaseOrder) {
       providerId: full.provider_id,
       date: full.date,
       status: full.status,
+      notes: full.notes || '',
       items: (full.items || []).map(itemFromOrder)
     };
     if (!form.value.items.length) form.value.items = [newItem()];
@@ -784,6 +790,7 @@ async function editOrder() {
       providerId: full.provider_id,
       date: full.date,
       status: full.status,
+      notes: full.notes || '',
       items: (full.items || []).map(itemFromOrder)
     };
     if (!form.value.items.length) form.value.items = [newItem()];
@@ -819,6 +826,7 @@ async function handleSave() {
       provider_id: Number(form.value.providerId),
       date: form.value.date,
       status: form.value.status,
+      notes: form.value.notes,
       items: form.value.items
         .filter((item) => item.code)
         .map((item) => ({
@@ -850,6 +858,7 @@ async function handleSave() {
       providerId: saved.provider_id,
       date: saved.date,
       status: saved.status,
+      notes: saved.notes || '',
       items: (saved.items || []).map(itemFromOrder)
     };
     if (!form.value.items.length) form.value.items = [newItem()];
@@ -936,8 +945,8 @@ async function openReceipt(order?: PurchaseOrder | null) {
   if (order.invoice_id) {
     notify(
       order.invoice_doc_type === 'mercancia'
-        ? 'Crea la recepción desde la factura con recepción asociada.'
-        : 'Esta orden ya tiene una factura de compra simple; genera primero una "Compra con recepción de mercancía" o la recepción directa.',
+        ? 'Crea la liquidación desde la factura con recepción asociada.'
+        : 'Esta orden ya tiene una factura de compra simple; genera primero una "Compra con recepción de mercancía" o la liquidación directa.',
       'info'
     );
     return;
@@ -945,7 +954,7 @@ async function openReceipt(order?: PurchaseOrder | null) {
   busyReceipt.value = true;
   try {
     const receipt = await api.post(`/goods-receipts/from-purchase-order/${order.id}`, {});
-    notify(`Recepción ${receipt?.receipt_number || ''} creada desde la orden. Edita las cantidades que recibes.`, 'success');
+    notify(`Liquidación ${receipt?.receipt_number || ''} creada desde la orden. Edita las cantidades que recibes.`, 'success');
     if (receipt?.id) {
       router.push({ path: '/inventario/recepciones', query: { edit: String(receipt.id) } });
     } else {
@@ -953,7 +962,7 @@ async function openReceipt(order?: PurchaseOrder | null) {
       loadOrders();
     }
   } catch (error: any) {
-    notify(error.message || 'No se pudo crear la recepción desde la orden', 'error');
+    notify(error.message || 'No se pudo crear la liquidación desde la orden', 'error');
   } finally {
     busyReceipt.value = false;
   }
