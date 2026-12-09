@@ -4,3 +4,4 @@ dist/
 *.local
 .Rhistory
 .opencode/
+docs/jacont_backend/
