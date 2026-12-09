@@ -6,7 +6,7 @@ indicadores (stat cards)** a nivel de base de datos (hoy se hace en el
 frontend sobre el listado completo).
 
 - Proyecto frontend: `C:\Users\jesusa\Documents\programa\jacont_vue`
-- Backend: `C:\Users\jesusa\Documents\PruebaHermes\jacont_backend\index.js`
+- Backend: `C:\Users\jesusa\Documents\programa\jacont_backend\index.js`
   (Express, puerto **3006**, MySQL `jacont` en localhost, `dateStrings: true`).
 - Referencia de diseño: módulo Compras → `src/views/compras/OrdenCompra.vue`
   (skill `jacont-ui-design`).

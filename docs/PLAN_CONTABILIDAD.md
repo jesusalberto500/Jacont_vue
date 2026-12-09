@@ -262,8 +262,8 @@ Matriz validada de generación de movimientos. Todas las cuentas se resuelven de
 
 ## Referencias
 
-- Backend: `C:\Users\jesusa\Documents\PruebaHermes\jacont_backend\index.js`.
-- Migraciones: `C:\Users\jesusa\Documents\PruebaHermes\jacont_backend\migrations\`.
+- Backend: `C:\Users\jesusa\Documents\programa\jacont_backend\index.js`.
+- Migraciones: `C:\Users\jesusa\Documents\programa\jacont_backend\migrations\`.
 - Frontend: `C:\Users\jesusa\Documents\programa\jacont_vue\src\`.
 - Estado pendiente: `REQUERIMIENTOS.md:182`, `REQUERIMIENTOS.md:186`, `FLUJOS_NEGOCIO.md:265-267`.
 - Plan anterior relacionado: `docs/PLAN_VENTAS_TESORERIA.md`.

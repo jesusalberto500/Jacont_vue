@@ -11,7 +11,7 @@ Documentar el recorrido completo de una Orden de Compra: desde la interfaz Vue h
 | Búsqueda de artículos | `src/components/ArticleSearchInput.vue` |
 | Cliente HTTP | `src/services/api.ts` |
 | Tipos | `src/types/index.ts` |
-| API | `C:/Users/jesusa/Documents/PruebaHermes/jacont_backend/index.js` |
+| API | `C:/Users/jesusa/Documents/programa/jacont_backend/index.js` |
 | Base de datos | MySQL `jacont` |
 
 ## 3. Secuencia de guardado

@@ -19,7 +19,7 @@ Documentar la implementacion de impuestos porcentuales en JACONT, desde la confi
 
 | Capa | Archivo |
 | :--- | :--- |
-| API y esquema | `C:/Users/jesusa/Documents/PruebaHermes/jacont_backend/index.js` |
+| API y esquema | `C:/Users/jesusa/Documents/programa/jacont_backend/index.js` |
 | Tipos | `src/types/index.ts` |
 | Cliente HTTP | `src/services/api.ts` |
 | Selector de impuesto | `src/components/TaxSearchInput.vue` |
