@@ -134,6 +134,16 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/inventario/TransferenciasAlmacen.vue')
   },
   {
+    path: '/inventario/recetas',
+    name: 'Recetas',
+    component: () => import('../views/inventario/Recetas.vue')
+  },
+  {
+    path: '/inventario/produccion',
+    name: 'OrdenProduccion',
+    component: () => import('../views/inventario/OrdenProduccion.vue')
+  },
+  {
     path: '/inventario/almacenes',
     name: 'Almacenes',
     component: () => import('../views/inventario/Almacenes.vue')

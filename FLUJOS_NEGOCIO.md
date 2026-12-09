@@ -419,3 +419,62 @@ Regla para evitar doble descuento o doble costo: la factura simple solo registra
 - Columnas de trazabilidad: `sales_quotes.order_id/order_number/invoice_id/invoice_number`, `sales_orders.quote_id/quote_number/invoice_id/invoice_number`, `sales_invoices.pedido_id/pedido_number/quote_id/quote_number/source_*`.
 - Al reemplazar una relación se limpia la inversa anterior y se escribe la nueva; un documento anulado no permite cambiar relaciones.
 - La cotización de una factura se guarda en `sales_invoices.quote_id` aunque la factura se origine en un pedido; `source_type` sigue indicando el documento que originó la emisión.
+
+## 14. Producción y producto terminado
+
+### 14.1 Alcance
+
+- Ensamble simple tipo kit: una receta (BOM) de un solo nivel por producto terminado. Un producto terminado no puede ser componente de otra receta.
+- El costo se calcula a costo real: materiales al CPP vigente al confirmar, más mano de obra y CIF capitalizados desde la orden.
+
+### 14.2 Tipos de artículo (`articles.item_type`)
+
+- `mercancia` (por defecto, comportamiento anterior), `materia_prima`, `producto_proceso` y `producto_terminado`.
+- Solo los artículos `producto_terminado` pueden fabricarse; los demás pueden ser componentes.
+- El tipo determina la subcuenta de inventario y de costo de venta asociada.
+
+### 14.3 Cuentas contables
+
+| Concepto | Cuenta |
+| --- | --- |
+| Inventario mercancía / materia prima | 1200 (o subcuenta por tipo) |
+| Inventario materia prima (MP) | 1205 |
+| Inventario producto en proceso (WIP) | 1207 |
+| Inventario producto terminado (PT) | 1208 |
+| Mano de obra aplicada | 5105 |
+| CIF aplicado | 6105 |
+
+- Los artículos `mercancia` siguen usando la cuenta 1200, sin cambio visible.
+- La venta de un producto terminado acredita PT (1208) en lugar de 1200.
+
+### 14.4 Flujo de una orden de producción
+
+1. **Borrador**: se crea desde la receta activa del producto; los materiales se escalan por la cantidad a producir (sin afectar inventario).
+2. **Confirmar**: consume los componentes del almacén al CPP vigente, calcula el costo de materiales y genera el asiento `POST_MATERIALS` (debe WIP 1207 / haber inventario por tipo).
+3. **Agregar costos**: mano de obra y CIF como líneas de costo (opcional, borrador o confirmada).
+4. **Finalizar**: suma materiales + mano de obra + CIF, recibe el producto terminado al costo unitario resultante (entra al CPP del PT), y genera el asiento `POST_FINISH` (debe PT 1208 / haber WIP 1207 y las cuentas de gasto capitalizadas).
+5. **Anular**: permitido en borrador o confirmada. Si estaba confirmada devuelve los materiales al inventario y revierte el asiento; una orden terminada no se anula (usar ajuste de inventario).
+
+### 14.5 Estados
+
+`Borrador` → `Confirmada` → `Terminada`; desde borrador/confirmada se puede pasar a `Anulada` (soft delete, `is_active = 0`).
+
+### 14.6 Rutas del frontend
+
+- `/inventario/recetas` → `Recetas.vue` (lista y edición de BOM).
+- `/inventario/produccion` → `OrdenProduccion.vue` (lista, creación, detalle con acciones, costos e impresión A4 vía `OrdenProduccionPrint.vue`).
+
+### 14.7 Endpoints
+
+- `GET/POST/PUT/DELETE /api/boms` (+ `/:id`).
+- `GET /api/production-orders` (+ `/:id`) con filtros `status`, `article_id`, `from`, `to`, `q`.
+- `POST /api/production-orders`, `PUT /api/production-orders/:id`.
+- `POST /api/production-orders/:id/costs`, `/:id/confirm`, `/:id/finish`, `/:id/void`.
+
+### 14.8 Estado de implementación
+
+- [x] Migración `production_migration.js` (`production_module_v1`): tablas `boms`, `bom_lines`, `production_orders`, `production_order_materials`, `production_order_costs`; `articles.item_type`; cuentas 1205/1207/1208/5105/6105; roles de módulo.
+- [x] Endpoints backend, guard de período y contabilidad por tipo (`POST_MATERIALS` / `POST_FINISH`, COGS por tipo).
+- [x] Vistas `Recetas`, `OrdenProduccion` y `OrdenProduccionPrint`; selector de tipo en `Articulos`.
+- [x] `npm run typecheck` y `npm run build` exitosos.
+- [ ] Probar en navegador el recorrido completo (receta → orden → confirmar → costos → finalizar → imprimir) con datos reales.

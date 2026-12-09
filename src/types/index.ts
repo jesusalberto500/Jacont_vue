@@ -35,7 +35,84 @@ export interface Article {
   tax_code?: string | null;
   tax_name?: string | null;
   tax_rate?: number | null;
+  item_type?: 'mercancia' | 'materia_prima' | 'producto_proceso' | 'producto_terminado';
   is_active: number;
+}
+
+export interface BomLine {
+  id?: number;
+  bom_id?: number;
+  component_article_id: number;
+  component_code?: string | null;
+  component_name?: string | null;
+  component_uom?: string | null;
+  component_item_type?: string | null;
+  qty: number;
+  uom?: string | null;
+  conversion_factor?: number;
+  base_qty?: number;
+  notes?: string | null;
+}
+
+export interface Bom {
+  id: number;
+  article_id: number;
+  article_code?: string | null;
+  article_name?: string | null;
+  article_uom?: string | null;
+  name?: string | null;
+  notes?: string | null;
+  line_count?: number;
+  lines?: BomLine[];
+}
+
+export interface ProductionOrderMaterial {
+  id?: number;
+  article_id: number;
+  article_code?: string | null;
+  article_name?: string | null;
+  item_type?: string | null;
+  uom?: string | null;
+  qty: number;
+  base_qty: number;
+  unit_cost: number;
+  total_cost: number;
+}
+
+export interface ProductionOrderCost {
+  id?: number;
+  kind: 'labor' | 'overhead';
+  description?: string | null;
+  amount: number;
+  account_id?: number | null;
+  account_code?: string | null;
+}
+
+export interface ProductionOrder {
+  id: number;
+  order_number: string;
+  article_id: number;
+  article_code?: string | null;
+  article_name?: string | null;
+  article_uom?: string | null;
+  warehouse_id: number;
+  warehouse_code?: string | null;
+  warehouse_name?: string | null;
+  bom_id?: number | null;
+  qty: number;
+  base_qty: number;
+  date: string;
+  status: string;
+  notes?: string | null;
+  total_materials: number;
+  total_labor: number;
+  total_overhead: number;
+  total_cost: number;
+  unit_cost: number;
+  finished_at?: string | null;
+  material_count?: number;
+  materials?: ProductionOrderMaterial[];
+  costs?: ProductionOrderCost[];
 }
 
 export interface Warehouse {

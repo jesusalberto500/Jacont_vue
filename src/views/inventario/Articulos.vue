@@ -158,10 +158,20 @@
 
       <section class="border-t border-slate-200 pt-6">
         <h2 class="section-title">Clasificación</h2>
-        <div class="mt-4 grid gap-4 md:grid-cols-2">
+        <div class="mt-4 grid gap-4 md:grid-cols-3">
           <div>
             <label class="label" for="article-lote">Lote</label>
             <input id="article-lote" v-model="form.lote" type="text" class="input" placeholder="Opcional" />
+          </div>
+          <div>
+            <label class="label" for="article-item-type">Tipo de artículo</label>
+            <select id="article-item-type" v-model="form.itemType" class="select">
+              <option value="mercancia">Mercancía</option>
+              <option value="materia_prima">Materia prima</option>
+              <option value="producto_proceso">Producto en proceso</option>
+              <option value="producto_terminado">Producto terminado</option>
+            </select>
+            <p class="field-hint">Determina la cuenta de inventario y su uso en producción.</p>
           </div>
           <div>
             <label class="label" for="article-business-line">Línea de negocio</label>
@@ -274,6 +284,7 @@ function emptyForm() {
     sales_name: '',
     purchase_name: '',
     lote: '',
+    itemType: 'mercancia' as Article['item_type'],
     lineaNegocioId: null as number | null,
     uomBase: 'UN',
     salePrice: 0,
@@ -357,6 +368,7 @@ function editArticle(article: Article) {
     sales_name: article.sales_name || '',
     purchase_name: article.purchase_name || '',
     lote: article.lote || '',
+    itemType: article.item_type || 'mercancia',
     lineaNegocioId: article.linea_negocio_id ?? null,
     uomBase: article.uom_base || 'UN',
     salePrice: Number(article.sale_price ?? 0),
@@ -391,6 +403,7 @@ async function handleSave() {
       sales_name: form.value.sales_name,
       purchase_name: form.value.purchase_name,
       lote: form.value.lote,
+      item_type: form.value.itemType,
       linea_negocio_id: form.value.lineaNegocioId,
       uom: form.value.uomBase,
       sale_price: Number(form.value.salePrice) || 0,

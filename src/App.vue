@@ -135,6 +135,8 @@ const menu = [
       { label: 'Movimientos de almacén', to: '/inventario/movimientos' },
       { label: 'Salidas de inventario', to: '/inventario/salidas' },
       { label: 'Transferencias entre almacenes', to: '/inventario/transferencias' },
+      { label: 'Recetas (BOM)', to: '/inventario/recetas' },
+      { label: 'Producción / Producto terminado', to: '/inventario/produccion' },
       { label: 'Almacenes', to: '/inventario/almacenes' },
       { label: 'Catálogo de artículos', to: '/inventario/articulos' },
       { label: 'Costo de artículos', to: '/inventario/costos-articulos' },
