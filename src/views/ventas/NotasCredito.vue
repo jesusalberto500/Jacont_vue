@@ -183,6 +183,10 @@
               <label class="label" for="note-reason">Motivo</label>
               <input id="note-reason" v-model="form.reason" type="text" class="input" placeholder="Devolución de mercancía, error de facturación..." />
             </div>
+            <div class="sm:col-span-3">
+              <label class="label" for="note-comment">Comentario</label>
+              <textarea id="note-comment" v-model="form.notes" class="input min-h-[80px]" placeholder="Comentario general de la nota de crédito…"></textarea>
+            </div>
             <div class="flex items-end">
               <div class="w-full rounded-lg bg-slate-50 px-4 py-3">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total nota</p>
@@ -251,6 +255,10 @@
           <div>
             <h3 class="section-title mb-1">Motivo</h3>
             <p class="text-sm text-slate-600">{{ selectedNote.reason || '-' }}</p>
+          </div>
+          <div>
+            <h3 class="section-title mb-1">Comentario</h3>
+            <p class="whitespace-pre-wrap text-sm text-slate-600">{{ selectedNote.notes || '-' }}</p>
           </div>
           <DocumentRelationsTabs
             source-type="credit_note"
@@ -331,7 +339,7 @@ function today() {
 }
 
 function createForm() {
-  return { invoiceId: 0, date: today(), reason: '', items: [] as NoteItemRow[] };
+  return { invoiceId: 0, date: today(), reason: '', notes: '', items: [] as NoteItemRow[] };
 }
 
 function round2(value: number) {
@@ -438,6 +446,7 @@ async function saveNote() {
       sales_invoice_id: form.value.invoiceId,
       date: form.value.date,
       reason: form.value.reason || null,
+      notes: form.value.notes || null,
       items: items.map((item) => ({
         sales_invoice_item_id: item.sales_invoice_item_id,
         article_id: item.articleId || undefined,

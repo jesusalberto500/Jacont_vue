@@ -173,6 +173,7 @@ const menu = [
       { label: 'Sucursales', to: '/configuracion/sucursales' },
       { label: 'Comprobantes y NCF', to: '/configuracion/comprobantes' },
       { label: 'Métodos de pago', to: '/configuracion/metodos-pago' },
+      { label: 'Líneas de negocio', to: '/configuracion/lineas-negocio' },
       { label: 'Impuestos', to: '/configuracion/impuestos' }
     ]
   }

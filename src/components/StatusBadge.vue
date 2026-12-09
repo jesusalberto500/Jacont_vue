@@ -13,7 +13,7 @@ const props = defineProps<{ status?: string | null }>();
 const normalized = computed(() => (props.status || '').toLowerCase());
 
 const classes = computed(() => {
-  if (['borrador', 'draft'].includes(normalized.value)) return 'bg-amber-50 text-amber-700';
+  if (['borrador', 'draft', 'sobrepagada'].includes(normalized.value)) return 'bg-amber-50 text-amber-700';
   if (['abierta', 'pendiente', 'por recibir', 'emitida'].includes(normalized.value)) return 'bg-blue-50 text-blue-700';
   if (['aprobada', 'en proceso', 'convertida', 'parcial'].includes(normalized.value)) return 'bg-cyan-50 text-cyan-700';
   if (['recibida', 'pagada', 'activa', 'activo', 'abierto', 'contabilizado'].includes(normalized.value)) return 'bg-emerald-50 text-emerald-700';
@@ -22,7 +22,7 @@ const classes = computed(() => {
 });
 
 const dotClass = computed(() => {
-  if (['borrador', 'draft'].includes(normalized.value)) return 'bg-amber-500';
+  if (['borrador', 'draft', 'sobrepagada'].includes(normalized.value)) return 'bg-amber-500';
   if (['abierta', 'pendiente', 'por recibir', 'emitida'].includes(normalized.value)) return 'bg-blue-500';
   if (['aprobada', 'en proceso', 'convertida', 'parcial'].includes(normalized.value)) return 'bg-cyan-500';
   if (['recibida', 'pagada', 'activa', 'activo', 'abierto', 'contabilizado'].includes(normalized.value)) return 'bg-emerald-500';

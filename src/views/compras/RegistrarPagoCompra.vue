@@ -121,16 +121,19 @@
                     <td class="px-3 py-2">{{ formatDate(payable.due_date) }}</td>
                     <td class="px-3 py-2 text-right">{{ money(payable.balance) }}</td>
                     <td class="px-3 py-2">
-                      <input
-                        v-model.number="allocationOf(payable.id).amount"
-                        type="number"
-                        min="0"
-                        :max="payable.balance"
-                        step="0.01"
-                        class="input input-sm text-right"
-                        :class="{ 'ring-1 ring-red-300': overAllocation(payable) }"
-                        :disabled="readonly"
-                      />
+                      <div class="flex flex-col items-end gap-1">
+                        <input
+                          v-model.number="allocationOf(payable.id).amount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          class="input input-sm text-right"
+                          :disabled="readonly"
+                        />
+                        <span v-if="overAllocation(payable)" class="text-[11px] font-semibold text-amber-700">
+                          El saldo de CxP quedará en negativo.
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -166,7 +169,13 @@
               <option :value="0" disabled>Caja abierta</option>
               <option v-for="session in sessions" :key="session.id" :value="session.id">{{ session.register_code || `Caja #${session.cash_register_id}` }} · {{ session.cash_register_name }}</option>
             </select>
-            <select v-else-if="methodOf(line)?.affects_bank" v-model.number="line.bankAccountId" class="select sm:col-span-3" :disabled="readonly">
+            <select
+              v-else-if="methodOf(line)?.affects_bank"
+              v-model.number="line.bankAccountId"
+              class="select sm:col-span-3"
+              :disabled="readonly"
+              @change="ensureCheckNumber(line)"
+            >
               <option :value="0" disabled>Cuenta bancaria</option>
               <option v-for="account in bankAccounts" :key="account.id" :value="account.id">{{ account.bank_name }} · {{ account.account_number }}</option>
             </select>
@@ -175,10 +184,13 @@
               type="text"
               class="input sm:col-span-3"
               :class="{ 'ring-1 ring-amber-300': Number(methodOf(line)?.requires_reference) === 1 && !line.reference.trim() }"
-              :placeholder="Number(methodOf(line)?.requires_reference) === 1 ? 'Referencia obligatoria' : 'Referencia (opcional)'"
+              :placeholder="isCheckMethod(methodOf(line)) ? 'Número de cheque' : Number(methodOf(line)?.requires_reference) === 1 ? 'Referencia obligatoria' : 'Referencia (opcional)'"
               :required="Number(methodOf(line)?.requires_reference) === 1"
               :disabled="readonly"
             />
+            <span v-if="isCheckMethod(methodOf(line))" class="self-center text-[11px] text-slate-400 sm:col-span-3">
+              Secuencia automática por cuenta bancaria.
+            </span>
             <button v-if="index > 0 && !readonly" type="button" class="btn btn-ghost btn-sm text-red-600 sm:col-span-1" @click="removeLine(index)">Quitar</button>
           </div>
           <button v-if="!readonly && !form.lines.length" type="button" class="btn btn-secondary btn-sm" @click="addLine">+ Agregar forma de pago</button>
@@ -424,14 +436,12 @@ const canSubmit = computed(() => {
   if (!form.value.providerId || !form.value.date || !activeLines.value.length) return false;
   if (linesTotal.value <= 0 || totalMismatch.value) return false;
   if (form.value.allocations.some((allocation) => Number(allocation.amount) < 0)) return false;
-  if (openPayables.value.some((payable) => overAllocation(payable))) return false;
   return activeLines.value.every((line) => lineValid(line) && Number(line.amount) > 0);
 });
 const validationMessage = computed(() => {
   if (!form.value.providerId) return 'Seleccione el proveedor.';
   if (!form.value.date) return 'Indique la fecha del pago.';
   if (allocationsTotal.value <= 0) return 'Seleccione al menos una factura o indique el monto a pagar.';
-  if (openPayables.value.some((payable) => overAllocation(payable))) return 'Un monto asignado supera el saldo de la factura.';
   if (!activeLines.value.length) return 'Agregue una forma de pago.';
   if (totalMismatch.value) return 'Las formas de pago deben sumar el total asignado.';
   for (const line of activeLines.value) {
@@ -440,6 +450,7 @@ const validationMessage = computed(() => {
     if (Number(method.affects_cash) === 1 && !line.cashSessionId) return 'Seleccione la caja abierta.';
     if (Number(method.affects_bank) === 1 && !line.bankAccountId) return 'Seleccione la cuenta bancaria.';
     if (Number(method.requires_reference) === 1 && !line.reference.trim()) return 'Indique la referencia del pago.';
+    if (isCheckMethod(method) && !/^\d+$/.test(line.reference.trim())) return 'El número de cheque debe ser un correlativo numérico.';
   }
   return 'Revise los datos del documento.';
 });
@@ -448,12 +459,28 @@ function methodOf(line: PaymentLineForm) {
   return paymentMethods.value.find((method) => method.id === line.methodId);
 }
 
+function isCheckMethod(method?: PaymentMethod | null) {
+  return String(method?.code || '').toUpperCase() === 'CHE' || String(method?.kind || '').toLowerCase() === 'cheque';
+}
+
+async function ensureCheckNumber(line: PaymentLineForm) {
+  const method = methodOf(line);
+  if (!isCheckMethod(method) || !line.bankAccountId || line.reference.trim()) return;
+  try {
+    const result = await api.get<{ check_number: string }>(`/checks/next-number?bank_account_id=${line.bankAccountId}`);
+    line.reference = String(result.check_number || '');
+  } catch (error: any) {
+    notify(error.message || 'No se pudo obtener el número de cheque', 'warning');
+  }
+}
+
 function lineValid(line: PaymentLineForm) {
   const method = methodOf(line);
   if (!method || Number(line.amount) <= 0) return false;
   if (Number(method.affects_cash) === 1 && !line.cashSessionId) return false;
   if (Number(method.affects_bank) === 1 && !line.bankAccountId) return false;
   if (Number(method.requires_reference) === 1 && !line.reference.trim()) return false;
+  if (isCheckMethod(method) && !/^\d+$/.test(line.reference.trim())) return false;
   return true;
 }
 
@@ -468,7 +495,7 @@ function allocationOf(payableId: number) {
 
 function overAllocation(payable: Payable) {
   const allocation = form.value.allocations.find((item) => item.purchase_invoice_id === payable.id);
-  return Boolean(allocation && Number(allocation.amount) > Number(payable.balance) + 0.005);
+  return Boolean(allocation && Number(allocation.amount) > 0 && Number(allocation.amount) > Number(payable.balance) + 0.005);
 }
 
 function applyDefaults(line: PaymentLineForm) {
@@ -498,12 +525,12 @@ function syncPrimaryLine() {
 
 function togglePayable(payable: Payable) {
   const allocation = allocationOf(payable.id);
-  allocation.amount = Number(allocation.amount) > 0 ? 0 : round2(Number(payable.balance));
+  allocation.amount = Number(allocation.amount) > 0 ? 0 : round2(Math.max(Number(payable.balance), 0));
 }
 
 function allocateAllBalances() {
   for (const payable of openPayables.value) {
-    allocationOf(payable.id).amount = round2(Number(payable.balance));
+    allocationOf(payable.id).amount = round2(Math.max(Number(payable.balance), 0));
   }
 }
 
@@ -522,6 +549,7 @@ function onMethodChange(line: PaymentLineForm) {
   line.cashSessionId = 0;
   line.reference = '';
   applyDefaults(line);
+  void ensureCheckNumber(line);
 }
 
 function onProviderChange() {
@@ -530,10 +558,10 @@ function onProviderChange() {
 }
 
 function loadProviderPayables() {
-  openPayables.value = rows.value.filter((row) => row.provider_id === form.value.providerId && Number(row.balance) > 0.005);
+  openPayables.value = rows.value.filter((row) => row.provider_id === form.value.providerId && Math.abs(Number(row.balance)) > 0.005);
   form.value.allocations = openPayables.value.map((payable) => ({
     purchase_invoice_id: payable.id,
-    amount: selectedIds.value.includes(payable.id) ? round2(Number(payable.balance)) : 0
+    amount: selectedIds.value.includes(payable.id) ? round2(Math.max(Number(payable.balance), 0)) : 0
   }));
   form.value.lines = [];
 }
@@ -560,20 +588,34 @@ async function loadPaymentDocument(id: number) {
     }))
   };
   const payableById = new Map(rows.value.map((row) => [row.id, row]));
-  openPayables.value = (payment.allocations || []).map((allocation) => {
-    const existing = payableById.get(allocation.purchase_invoice_id);
-    if (existing) return { ...existing, balance: Number(allocation.amount || 0) };
+  const originalAmounts = new Map<number, number>();
+  for (const allocation of payment.allocations || []) {
+    const invoiceId = Number(allocation.purchase_invoice_id);
+    originalAmounts.set(invoiceId, round2((originalAmounts.get(invoiceId) || 0) + Number(allocation.amount || 0)));
+  }
+  openPayables.value = [...originalAmounts].map(([invoiceId, originalAmount]) => {
+    const allocation = (payment.allocations || []).find((item) => Number(item.purchase_invoice_id) === invoiceId);
+    const existing = payableById.get(invoiceId);
+    const currentBalance = Number(existing?.balance ?? allocation?.balance ?? 0);
+    const availableBalance = round2(currentBalance + originalAmount);
+    if (existing) return { ...existing, balance: availableBalance };
     return {
-      id: allocation.purchase_invoice_id,
+      id: invoiceId,
+      invoice_number: allocation?.invoice_number || `Factura #${invoiceId}`,
+      doc_type: allocation?.doc_type || 'simple',
       provider_id: payment.provider_id,
       provider_name: payment.provider_name || '',
-      invoice_number: allocation.invoice_number || `Factura #${allocation.purchase_invoice_id}`,
-      doc_type: 'simple',
-      due_date: payment.date,
-      balance: Number(allocation.amount || 0)
+      date: String(allocation?.invoice_date || payment.date || '').slice(0, 10),
+      due_date: String(allocation?.invoice_date || payment.date || '').slice(0, 10),
+      total_amount: Number(allocation?.total_amount || 0),
+      paid_total: round2(Number(allocation?.total_amount || 0) - Number(allocation?.balance || 0)),
+      balance: availableBalance,
+      days_overdue: 0,
+      aging_bucket: 'Al dia'
     } as Payable;
   });
-  selectedIds.value = form.value.allocations.map((allocation) => allocation.purchase_invoice_id);
+  form.value.allocations = [...originalAmounts].map(([purchase_invoice_id, amount]) => ({ purchase_invoice_id, amount }));
+  selectedIds.value = [...originalAmounts.keys()];
 }
 
 async function loadAll() {

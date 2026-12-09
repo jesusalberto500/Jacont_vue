@@ -15,7 +15,7 @@ El campo `purchase_invoices.doc_type` define el comportamiento del documento:
 
 | Tipo | Nombre en pantalla | Ruta | Inventario | Liquidación |
 | :--- | :--- | :--- | :---: | :---: |
-| `factura` | Factura de compra (sin recepción) | `/compras/facturas` | No automático | Liquidación separada opcional |
+| `factura` | Factura de compra (sin recepción) | `/compras/facturas` | No automático | Liquidación separada solo si es mercancía; servicios no |
 | `mercancia` | Compra con recepción | `/compras/facturas-recepcion` | Sí, al guardar | No requiere otra liquidación |
 | `gasto` | Factura de gasto | `/compras/gastos` | No | Puede asociarse a una liquidación |
 

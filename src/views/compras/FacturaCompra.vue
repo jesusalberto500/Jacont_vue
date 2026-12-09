@@ -245,7 +245,7 @@
                   @update:model-value="applyDocumentAccount"
                 />
                 <p class="field-hint">
-                  {{ isGastoView ? 'Obligatoria: afecta directamente la cuenta seleccionada.' : 'Los artículos sin cuenta se tratan como mercancía en tránsito y requieren liquidación separada.' }}
+                  {{ isGastoView ? 'Obligatoria: afecta directamente la cuenta seleccionada.' : 'Los artículos de compra se envían automáticamente a mercancía en tránsito; esta cuenta aplica solo a conceptos.' }}
                 </p>
               </div>
               <div>
@@ -378,7 +378,15 @@
                       />
                     </td>
                     <td v-if="!isMercanciaView" class="px-3 py-2">
+                      <div
+                        v-if="isAutoGrniLine(item)"
+                        class="flex h-[42px] items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700"
+                        title="Se contabiliza automáticamente en la cuenta 1400 Recepción de mercancía en tránsito"
+                      >
+                        Mercancía en tránsito
+                      </div>
                       <AccountSelect
+                        v-else
                         v-model="item.expenseAccountId"
                         :disabled="readonly || saving"
                         :postable="true"
@@ -595,6 +603,16 @@ const isGastoView = computed(() => docTypeFromRoute === 'gasto');
 const isFacturaView = computed(() => docTypeFromRoute === 'factura');
 const isMercanciaView = computed(() => docTypeFromRoute === 'mercancia');
 
+function resolveArticleId(item: FormItem): number | null {
+  if (item.articleId) return item.articleId;
+  if (!item.code) return null;
+  return articles.value.find((article) => String(article.code) === String(item.code))?.id ?? null;
+}
+
+function isAutoGrniLine(item: FormItem): boolean {
+  return isFacturaView.value && item.kind === 'articulo' && Boolean(item.articleId || item.code);
+}
+
 const view = ref<View>('list');
 const providers = ref<Provider[]>([]);
 const invoices = ref<PurchaseInvoice[]>([]);
@@ -639,7 +657,7 @@ const headerTitle = computed(() => {
 const headerSubtitle = computed(() => {
   if (view.value === 'list') {
     if (isGastoView.value) return 'Registra facturas de gastos de proveedores con cuenta contable obligatoria; no afectan inventario.';
-    if (isFacturaView.value) return 'Facturas de compra sin recepción: artículos sin cuenta van a Mercancía en tránsito y requieren liquidación separada; conceptos exigen cuenta contable y no generan inventario.';
+    if (isFacturaView.value) return 'Facturas de compra sin recepción: los artículos van automáticamente a Mercancía en tránsito y requieren liquidación separada; los conceptos o servicios usan la cuenta contable elegida.';
     return 'Compra con recepción: la factura aumenta el inventario directamente con la cuenta configurada; no requiere liquidación adicional.';
   }
   if (view.value === 'details') return 'Consulta los montos, impuestos y líneas registradas.';
@@ -707,6 +725,7 @@ function applyDocumentAccount(value: number | null) {
   const previousAccountId = form.value.expenseAccountId;
   form.value.expenseAccountId = value;
   for (const item of form.value.items) {
+    if (isAutoGrniLine(item)) continue;
     if (!item.expenseAccountId || item.expenseAccountId === previousAccountId) {
       item.expenseAccountId = value;
     }
@@ -727,7 +746,7 @@ function itemFromInvoice(item: any, fallbackAccountId: number | null = null): Fo
     qty: Number(item.qty_purchased ?? item.qty ?? 0),
     price: Number(item.unit_price ?? item.price ?? 0),
     discount: Number(item.discount_amount ?? 0),
-    expenseAccountId: isMercanciaView.value
+    expenseAccountId: isMercanciaView.value || (isFacturaView.value && kind === 'articulo')
       ? null
       : (item.expense_account_id ?? (kind === 'concepto' ? fallbackAccountId : null)),
     factor: Number(item.conversion_factor ?? 1),
@@ -743,6 +762,7 @@ function itemFromOrder(item: PurchaseOrderItem): FormItem {
   const article = articles.value.find((candidate) => String(candidate.code) === String(item.article_code || ''));
   return {
     ...base,
+    articleId: article?.id ?? null,
     code: item.article_code || '',
     product: item.product_name || '',
     uom: item.uom || 'UN',
@@ -750,7 +770,7 @@ function itemFromOrder(item: PurchaseOrderItem): FormItem {
     qty: Number(item.qty ?? 0),
     price: Number(item.price ?? 0),
     discount: 0,
-    expenseAccountId: isMercanciaView.value ? null : form.value.expenseAccountId,
+    expenseAccountId: isMercanciaView.value || isFacturaView.value ? null : form.value.expenseAccountId,
     factor: Number(item.conversion_factor ?? 1),
     search: [item.article_code, item.product_name].filter(Boolean).join(' - '),
     taxId: item.tax_id ?? null,
@@ -1024,13 +1044,13 @@ function buildPayload() {
     items: form.value.items
       .filter((item) => item.code || item.articleId || item.description.trim())
       .map((item) => ({
-        article_id: item.articleId,
+        article_id: resolveArticleId(item),
         code: item.code || undefined,
         description: item.description.trim() || undefined,
         qty: Number(item.qty),
         price: Number(item.price),
         discount_amount: Number(item.discount || 0),
-        expense_account_id: item.expenseAccountId || null,
+        expense_account_id: isAutoGrniLine(item) ? null : (item.expenseAccountId || null),
         conversion_factor: Number(item.factor) || 1,
         uom: item.uom,
         tax_id: item.taxId
@@ -1053,8 +1073,9 @@ function validateForm() {
     if (!Number.isFinite(Number(item.price)) || Number(item.price) < 0) return `El costo de ${label} no es válido.`;
     if (!Number.isFinite(Number(item.discount)) || Number(item.discount) < 0) return `El descuento de ${label} no es válido.`;
     if (Number(item.discount) > lineGross(item)) return `El descuento de ${label} no puede superar el importe de la línea.`;
-    const isConceptLine = isGastoView.value || item.kind === 'concepto' || (!item.articleId && !item.code);
-    if (isConceptLine && !item.expenseAccountId && !form.value.expenseAccountId) {
+    const requiresAccount = !isMercanciaView.value
+      && (isGastoView.value || item.kind === 'concepto' || (!item.articleId && !item.code));
+    if (requiresAccount && !item.expenseAccountId && !form.value.expenseAccountId) {
       return `Selecciona la cuenta contable del concepto ${label}.`;
     }
   }

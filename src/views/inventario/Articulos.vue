@@ -6,7 +6,10 @@
       :subtitle="view === 'list' ? 'Consulta códigos, nombres comerciales, unidad base y estado.' : 'Define la identificación del artículo y sus nombres para cada documento.'"
     >
       <template #actions>
-        <button v-if="view === 'list'" type="button" class="btn btn-accent" @click="createNew">+ Nuevo artículo</button>
+        <template v-if="view === 'list'">
+          <button type="button" class="btn btn-secondary" @click="viewCosts()">Ver costo de artículos</button>
+          <button type="button" class="btn btn-accent" @click="createNew">+ Nuevo artículo</button>
+        </template>
         <template v-else>
           <button type="button" class="btn btn-secondary" @click="backToList">Cancelar</button>
           <button type="submit" form="article-form" class="btn btn-primary" :disabled="saving">{{ saving ? 'Guardando…' : 'Guardar artículo' }}</button>
@@ -57,16 +60,18 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="search" type="search" class="input pl-9" placeholder="Buscar por código o nombre…" />
+            <input v-model="search" type="search" class="input pl-9" placeholder="Buscar por código, nombre, lote o línea de negocio…" />
           </div>
           <p class="text-xs font-medium text-slate-400">{{ filteredItems.length }} artículo(s)</p>
         </div>
         <div class="overflow-x-auto">
-          <table class="table-base min-w-[900px]">
+          <table class="table-base min-w-[1100px]">
             <thead>
               <tr>
                 <th>Código</th>
                 <th>Nombre</th>
+                <th>Lote</th>
+                <th>Línea de negocio</th>
                 <th>P. venta</th>
                 <th>N. venta</th>
                 <th>N. compra</th>
@@ -78,10 +83,10 @@
             </thead>
             <tbody>
               <tr v-if="loading">
-                <td colspan="9" class="empty-row">Cargando artículos…</td>
+                <td colspan="11" class="empty-row">Cargando artículos…</td>
               </tr>
               <tr v-else-if="!filteredItems.length">
-                <td colspan="9" class="p-0">
+                <td colspan="11" class="p-0">
                   <EmptyState title="No hay artículos" description="Crea el primer artículo para utilizarlo en compras y ventas." action-label="Nuevo artículo" @action="createNew" />
                 </td>
               </tr>
@@ -92,6 +97,8 @@
                     <p class="font-medium text-[#273e50]">{{ item.name }}</p>
                     <p v-if="item.alias" class="text-xs text-slate-400">{{ item.alias }}</p>
                   </td>
+                  <td>{{ item.lote || '—' }}</td>
+                  <td>{{ item.linea_negocio_name || '—' }}</td>
                   <td>{{ item.sales_name || '—' }}</td>
                   <td class="font-semibold text-[#273e50]">{{ formatPrice(item.sale_price) }}</td>
                   <td>{{ item.purchase_name || '—' }}</td>
@@ -103,6 +110,7 @@
                   <td><StatusBadge :status="Number(item.is_active) === 1 ? 'Activa' : 'Inactivo'" /></td>
                   <td>
                     <div class="flex justify-end gap-1">
+                      <button type="button" class="btn btn-ghost btn-sm !text-cyan-700 hover:!bg-cyan-50" @click="viewCosts(item.id)">Costos</button>
                       <button type="button" class="btn btn-ghost btn-sm" @click="editArticle(item)">Editar</button>
                       <button type="button" class="btn btn-ghost btn-sm !text-red-500 hover:!bg-red-50" @click="deleteItem(item)">Eliminar</button>
                     </div>
@@ -144,6 +152,28 @@
           <div>
             <label class="label" for="article-purchase">Nombre para compra</label>
             <input id="article-purchase" v-model="form.purchase_name" type="text" class="input" placeholder="Aparecerá en documentos de compra" />
+          </div>
+        </div>
+      </section>
+
+      <section class="border-t border-slate-200 pt-6">
+        <h2 class="section-title">Clasificación</h2>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+          <div>
+            <label class="label" for="article-lote">Lote</label>
+            <input id="article-lote" v-model="form.lote" type="text" class="input" placeholder="Opcional" />
+          </div>
+          <div>
+            <label class="label" for="article-business-line">Línea de negocio</label>
+            <select id="article-business-line" v-model="form.lineaNegocioId" class="select">
+              <option :value="null">Sin línea de negocio</option>
+              <option v-for="line in businessLineOptions" :key="line.id" :value="line.id">
+                {{ line.code }} - {{ line.name }}
+              </option>
+            </select>
+            <router-link to="/configuracion/lineas-negocio" class="mt-1 inline-block text-xs font-medium text-[#00b3a0] hover:underline">
+              Administrar líneas de negocio
+            </router-link>
           </div>
         </div>
       </section>
@@ -212,9 +242,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import { notify } from '../../composables/useToast';
-import type { Article, UnitOfMeasure } from '../../types';
+import type { Article, BusinessLine, UnitOfMeasure } from '../../types';
 import PageHeader from '../../components/PageHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
@@ -222,12 +253,15 @@ import TaxSearchInput from '../../components/TaxSearchInput.vue';
 
 type View = 'list' | 'create' | 'edit';
 
+const router = useRouter();
+
 const view = ref<View>('list');
 const saving = ref(false);
 const loading = ref(false);
 const formError = ref('');
 const search = ref('');
 const availableUoms = ref<UnitOfMeasure[]>([]);
+const availableBusinessLines = ref<BusinessLine[]>([]);
 const items = ref<Article[]>([]);
 const form = ref(emptyForm());
 
@@ -239,6 +273,8 @@ function emptyForm() {
     alias: '',
     sales_name: '',
     purchase_name: '',
+    lote: '',
+    lineaNegocioId: null as number | null,
     uomBase: 'UN',
     salePrice: 0,
     taxId: null as number | null,
@@ -256,11 +292,15 @@ const uomOptions = computed(() => {
 });
 
 const availableConversions = computed(() => availableUoms.value.filter((unit) => unit.base_abbr && unit.base_abbr === form.value.uomBase));
+const businessLineOptions = computed(() => {
+  const selectedId = form.value.lineaNegocioId;
+  return availableBusinessLines.value.filter((line) => Number(line.is_active) === 1 || line.id === selectedId);
+});
 const filteredItems = computed(() => {
   const term = search.value.trim().toLowerCase();
   if (!term) return items.value;
   return items.value.filter((item) =>
-    `${item.code} ${item.name} ${item.alias || ''} ${item.sales_name || ''} ${item.purchase_name || ''} ${item.tax_name || ''}`.toLowerCase().includes(term)
+    `${item.code} ${item.name} ${item.alias || ''} ${item.sales_name || ''} ${item.purchase_name || ''} ${item.lote || ''} ${item.linea_negocio_code || ''} ${item.linea_negocio_name || ''} ${item.tax_name || ''}`.toLowerCase().includes(term)
   );
 });
 
@@ -268,8 +308,16 @@ const activeCount = computed(() => items.value.filter((item) => Number(item.is_a
 const unitsInUse = computed(() => new Set(items.value.map((item) => item.uom_base).filter(Boolean)).size);
 
 onMounted(async () => {
-  await Promise.all([loadUoms(), loadItems()]);
+  await Promise.all([loadUoms(), loadItems(), loadBusinessLines()]);
 });
+
+async function loadBusinessLines() {
+  try {
+    availableBusinessLines.value = await api.get('/business-lines?include_inactive=1') as BusinessLine[];
+  } catch (error: any) {
+    notify(error.message || 'No se pudieron cargar las líneas de negocio', 'error');
+  }
+}
 
 async function loadUoms() {
   try {
@@ -290,6 +338,10 @@ async function loadItems() {
   }
 }
 
+function viewCosts(articleId?: number) {
+  router.push(articleId ? `/inventario/costos-articulos?article_id=${articleId}` : '/inventario/costos-articulos');
+}
+
 function createNew() {
   form.value = emptyForm();
   formError.value = '';
@@ -304,6 +356,8 @@ function editArticle(article: Article) {
     alias: article.alias || '',
     sales_name: article.sales_name || '',
     purchase_name: article.purchase_name || '',
+    lote: article.lote || '',
+    lineaNegocioId: article.linea_negocio_id ?? null,
     uomBase: article.uom_base || 'UN',
     salePrice: Number(article.sale_price ?? 0),
     taxId: article.tax_id ?? null,
@@ -336,6 +390,8 @@ async function handleSave() {
       alias: form.value.alias,
       sales_name: form.value.sales_name,
       purchase_name: form.value.purchase_name,
+      lote: form.value.lote,
+      linea_negocio_id: form.value.lineaNegocioId,
       uom: form.value.uomBase,
       sale_price: Number(form.value.salePrice) || 0,
       tax_id: form.value.taxId,

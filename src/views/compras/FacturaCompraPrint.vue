@@ -162,8 +162,9 @@
 
         <section class="mt-8 grid gap-6 sm:grid-cols-2">
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Observaciones</p>
-            <p class="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Comentario</p>
+            <p v-if="data.notes" class="mt-1.5 whitespace-pre-wrap text-[10px] leading-relaxed text-slate-600">{{ data.notes }}</p>
+            <p v-else class="mt-1.5 text-[10px] leading-relaxed text-slate-500">
               Documento interno de registro de compra. Los montos deben coincidir con la factura emitida por el
               proveedor y la orden de compra asociada cuando aplique.
             </p>

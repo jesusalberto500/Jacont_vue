@@ -171,9 +171,9 @@
 
         <section class="mt-8 grid gap-6 sm:grid-cols-2">
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Observaciones</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Comentario</p>
             <p class="mt-1.5 whitespace-pre-line text-[10px] leading-relaxed text-slate-500">
-              {{ data.notes || 'Sin observaciones registradas.' }}
+              {{ data.notes || 'Sin comentario registrado.' }}
             </p>
           </div>
           <div>

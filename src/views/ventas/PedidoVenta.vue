@@ -181,7 +181,7 @@
                 </select>
               </div>
               <div class="md:col-span-2 xl:col-span-3">
-                <label class="label" for="order-notes">Notas</label>
+                <label class="label" for="order-notes">Comentario</label>
                 <input id="order-notes" v-model="form.notes" class="input" placeholder="Opcional" />
               </div>
             </div>

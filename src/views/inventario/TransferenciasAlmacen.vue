@@ -43,7 +43,7 @@
           <input id="transfer-date" v-model="form.date" type="date" class="input" />
         </div>
         <div>
-          <label class="label" for="transfer-notes">Notas</label>
+          <label class="label" for="transfer-notes">Comentario</label>
           <input id="transfer-notes" v-model="form.notes" type="text" class="input" placeholder="Detalle opcional" />
         </div>
       </div>

@@ -2,128 +2,220 @@
   <div>
     <PageHeader
       eyebrow="Configuración"
-      :title="view === 'list' ? 'Métodos de pago' : form.id ? 'Editar método de pago' : 'Nuevo método de pago'"
-      :subtitle="view === 'list' ? 'Define cómo se cobran las ventas y cómo se pagan las compras.' : 'Indica si el método afecta caja, banco o ninguno.'"
+      title="Métodos de pago"
+      subtitle="Define cómo se cobran las ventas y cómo se pagan las compras."
     >
       <template #actions>
-        <button v-if="view === 'list'" type="button" class="btn btn-accent" @click="createNew">+ Nuevo método</button>
-        <template v-else>
-          <button type="button" class="btn btn-secondary" @click="backToList">Cancelar</button>
-          <button type="submit" form="method-form" class="btn btn-primary" :disabled="saving">
-            {{ saving ? 'Guardando…' : 'Guardar método' }}
-          </button>
-        </template>
+        <button type="button" class="btn btn-accent" @click="startCreate">+ Nuevo método</button>
       </template>
     </PageHeader>
 
-    <template v-if="view === 'list'">
-      <section class="card overflow-hidden">
-        <div class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div class="relative w-full sm:max-w-sm">
-            <input v-model="search" type="search" class="input pl-9" placeholder="Buscar por código o nombre…" />
-            <svg xmlns="http://www.w3.org/2000/svg" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-          <p class="text-xs font-medium text-slate-400">{{ filteredItems.length }} método(s)</p>
+    <section class="card overflow-hidden">
+      <div class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="relative w-full sm:max-w-sm">
+          <input v-model="search" type="search" class="input pl-9" placeholder="Buscar por código o nombre…" />
+          <svg xmlns="http://www.w3.org/2000/svg" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
         </div>
-        <div class="overflow-x-auto">
-          <table class="table-base min-w-[820px]">
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Nombre</th>
-                <th>Tipo</th>
-                <th>Caja</th>
-                <th>Banco</th>
-                <th>Referencia</th>
-                <th>Estado</th>
-                <th class="text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="loading">
-                <td colspan="8" class="empty-row">Cargando métodos de pago…</td>
-              </tr>
-              <tr v-else-if="!filteredItems.length">
-                <td colspan="8" class="p-0">
-                  <EmptyState title="No hay métodos de pago" description="Crea el primer método para registrar cobros y pagos." action-label="Nuevo método" @action="createNew" />
-                </td>
-              </tr>
-              <template v-else>
-                <tr v-for="item in filteredItems" :key="item.id">
-                  <td class="font-semibold text-slate-800">{{ item.code }}</td>
-                  <td class="font-medium text-[#273e50]">{{ item.name }}</td>
-                  <td class="capitalize">{{ item.kind }}</td>
-                  <td>{{ Number(item.affects_cash) === 1 ? 'Sí' : 'No' }}</td>
-                  <td>{{ Number(item.affects_bank) === 1 ? 'Sí' : 'No' }}</td>
-                  <td>{{ Number(item.requires_reference) === 1 ? 'Sí' : 'No' }}</td>
-                  <td><StatusBadge :status="Number(item.is_active) === 1 ? 'Activo' : 'Inactivo'" /></td>
-                  <td>
-                    <div class="flex justify-end gap-1">
-                      <button type="button" class="btn btn-ghost btn-sm" @click="editItem(item)">Editar</button>
-                      <button type="button" class="btn btn-ghost btn-sm !text-red-500 hover:!bg-red-50" @click="deleteItem(item)">Eliminar</button>
-                    </div>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </template>
-
-    <form v-else id="method-form" class="card-padded mx-auto max-w-3xl space-y-6" @submit.prevent="handleSave">
-      <section>
-        <h2 class="section-title">Datos del método</h2>
-        <div class="mt-4 grid gap-4 md:grid-cols-2">
-          <div>
-            <label class="label" for="method-code">Código</label>
-            <input id="method-code" v-model="form.code" type="text" class="input uppercase" placeholder="Ej. EFE" required />
-          </div>
-          <div>
-            <label class="label" for="method-name">Nombre</label>
-            <input id="method-name" v-model="form.name" type="text" class="input" placeholder="Ej. Efectivo" required />
-          </div>
-          <div>
-            <label class="label" for="method-kind">Tipo</label>
-            <select id="method-kind" v-model="form.kind" class="select">
-              <option value="efectivo">Efectivo</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="tarjeta">Tarjeta</option>
-              <option value="cheque">Cheque</option>
-              <option value="credito">Crédito</option>
-            </select>
-          </div>
-          <div>
-            <label class="label" for="method-active">Estado</label>
-            <select id="method-active" v-model="form.active" class="select">
-              <option :value="true">Activo</option>
-              <option :value="false">Inactivo</option>
-            </select>
-          </div>
-          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <input v-model="form.affects_cash" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
-            Afecta caja
-          </label>
-          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <input v-model="form.affects_bank" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
-            Afecta banco
-          </label>
-          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <input v-model="form.requires_reference" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
-            Exige referencia
-          </label>
-        </div>
-      </section>
-
-      <p v-if="formError" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{{ formError }}</p>
-
-      <div class="flex justify-end gap-2 border-t border-slate-200 pt-5">
-        <button type="button" class="btn btn-secondary" @click="backToList">Cancelar</button>
-        <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? 'Guardando…' : 'Guardar método' }}</button>
+        <p class="text-xs font-medium text-slate-400">{{ filteredItems.length }} método(s)</p>
       </div>
-    </form>
+
+      <div class="overflow-x-auto">
+        <table class="table-base min-w-[920px]">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Tipo</th>
+              <th>Caja</th>
+              <th>Banco</th>
+              <th>Referencia</th>
+              <th>Estado</th>
+              <th class="text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="error">
+              <td colspan="8" class="py-2 text-sm font-medium text-red-600">{{ error }}</td>
+            </tr>
+
+            <tr v-for="item in filteredItems" :key="item.id" :class="editingId === item.id ? 'bg-cyan-50/40' : ''">
+              <td>
+                <input
+                  v-if="editingId === item.id"
+                  v-model="draft.code"
+                  type="text"
+                  class="input uppercase"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                />
+                <span v-else class="font-semibold text-slate-800">{{ item.code }}</span>
+              </td>
+              <td>
+                <input
+                  v-if="editingId === item.id"
+                  v-model="draft.name"
+                  type="text"
+                  class="input"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                />
+                <span v-else class="font-medium text-[#273e50]">{{ item.name }}</span>
+              </td>
+              <td>
+                <select
+                  v-if="editingId === item.id"
+                  v-model="draft.kind"
+                  class="select"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                >
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="cheque">Cheque</option>
+                  <option value="credito">Crédito</option>
+                </select>
+                <span v-else class="capitalize">{{ item.kind }}</span>
+              </td>
+              <td>
+                <select
+                  v-if="editingId === item.id"
+                  v-model="draft.affects_cash"
+                  class="select"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                >
+                  <option :value="true">Sí</option>
+                  <option :value="false">No</option>
+                </select>
+                <span v-else>{{ Number(item.affects_cash) === 1 ? 'Sí' : 'No' }}</span>
+              </td>
+              <td>
+                <select
+                  v-if="editingId === item.id"
+                  v-model="draft.affects_bank"
+                  class="select"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                >
+                  <option :value="true">Sí</option>
+                  <option :value="false">No</option>
+                </select>
+                <span v-else>{{ Number(item.affects_bank) === 1 ? 'Sí' : 'No' }}</span>
+              </td>
+              <td>
+                <select
+                  v-if="editingId === item.id"
+                  v-model="draft.requires_reference"
+                  class="select"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                >
+                  <option :value="true">Sí</option>
+                  <option :value="false">No</option>
+                </select>
+                <span v-else>{{ Number(item.requires_reference) === 1 ? 'Sí' : 'No' }}</span>
+              </td>
+              <td>
+                <select
+                  v-if="editingId === item.id"
+                  v-model="draft.active"
+                  class="select"
+                  @keydown.enter.prevent="saveDraft"
+                  @keydown.esc="cancelEdit"
+                >
+                  <option :value="true">Activo</option>
+                  <option :value="false">Inactivo</option>
+                </select>
+                <StatusBadge v-else :status="Number(item.is_active) === 1 ? 'Activo' : 'Inactivo'" />
+              </td>
+              <td>
+                <div class="flex justify-end gap-1">
+                  <template v-if="editingId === item.id">
+                    <button type="button" class="btn btn-ghost btn-sm !text-emerald-600" :disabled="saving" @click="saveDraft">{{ saving ? '…' : 'Guardar' }}</button>
+                    <button type="button" class="btn btn-ghost btn-sm" @click="cancelEdit">Cancelar</button>
+                  </template>
+                  <template v-else>
+                    <button type="button" class="btn btn-ghost btn-sm" @click="startEdit(item)">Editar</button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      :class="Number(item.is_active) === 1 ? '!text-amber-600 hover:!bg-amber-50' : '!text-emerald-600 hover:!bg-emerald-50'"
+                      @click="toggleStatus(item)"
+                    >
+                      {{ Number(item.is_active) === 1 ? 'Desactivar' : 'Activar' }}
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm !text-red-500 hover:!bg-red-50" @click="removeItem(item)">Eliminar</button>
+                  </template>
+                </div>
+              </td>
+            </tr>
+
+            <tr v-if="editingId === -1" class="bg-cyan-50/40">
+              <td>
+                <input v-model="draft.code" type="text" class="input uppercase" placeholder="Ej. EFE" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit" />
+              </td>
+              <td>
+                <input v-model="draft.name" type="text" class="input" placeholder="Ej. Efectivo" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit" />
+              </td>
+              <td>
+                <select v-model="draft.kind" class="select" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit">
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="cheque">Cheque</option>
+                  <option value="credito">Crédito</option>
+                </select>
+              </td>
+              <td>
+                <select v-model="draft.affects_cash" class="select" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit">
+                  <option :value="true">Sí</option>
+                  <option :value="false">No</option>
+                </select>
+              </td>
+              <td>
+                <select v-model="draft.affects_bank" class="select" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit">
+                  <option :value="true">Sí</option>
+                  <option :value="false">No</option>
+                </select>
+              </td>
+              <td>
+                <select v-model="draft.requires_reference" class="select" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit">
+                  <option :value="true">Sí</option>
+                  <option :value="false">No</option>
+                </select>
+              </td>
+              <td>
+                <select v-model="draft.active" class="select" @keydown.enter.prevent="saveDraft" @keydown.esc="cancelEdit">
+                  <option :value="true">Activo</option>
+                  <option :value="false">Inactivo</option>
+                </select>
+              </td>
+              <td>
+                <div class="flex justify-end gap-1">
+                  <button type="button" class="btn btn-ghost btn-sm !text-emerald-600" :disabled="saving" @click="saveDraft">{{ saving ? '…' : 'Guardar' }}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="cancelEdit">Cancelar</button>
+                </div>
+              </td>
+            </tr>
+
+            <tr v-if="loading">
+              <td colspan="8" class="empty-row">Cargando métodos de pago…</td>
+            </tr>
+            <tr v-else-if="!items.length && editingId !== -1">
+              <td colspan="8" class="p-0">
+                <EmptyState title="No hay métodos de pago" description="Crea el primer método para registrar cobros y pagos." action-label="Nuevo método" @action="startCreate" />
+              </td>
+            </tr>
+            <tr v-else-if="filteredItems.length === 0 && editingId !== -1">
+              <td colspan="8" class="empty-row">No se encontraron métodos de pago para “{{ search }}”.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -136,19 +228,28 @@ import PageHeader from '../../components/PageHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 
-type View = 'list' | 'create' | 'edit';
+interface PaymentMethodDraft {
+  id: number | null;
+  code: string;
+  name: string;
+  kind: string;
+  affects_cash: boolean;
+  affects_bank: boolean;
+  requires_reference: boolean;
+  active: boolean;
+}
 
-const view = ref<View>('list');
 const saving = ref(false);
 const loading = ref(false);
-const formError = ref('');
+const error = ref('');
 const search = ref('');
 const items = ref<PaymentMethod[]>([]);
-const form = ref(emptyForm());
+const editingId = ref<number | null>(null);
+const draft = ref<PaymentMethodDraft>(emptyDraft());
 
-function emptyForm() {
+function emptyDraft(): PaymentMethodDraft {
   return {
-    id: null as number | null,
+    id: null,
     code: '',
     name: '',
     kind: 'efectivo',
@@ -169,23 +270,26 @@ onMounted(loadItems);
 
 async function loadItems() {
   loading.value = true;
+  error.value = '';
   try {
-    items.value = await api.get('/payment-methods') as PaymentMethod[];
-  } catch (error: any) {
-    notify(error.message || 'No se pudieron cargar los métodos de pago', 'error');
+    items.value = await api.get<PaymentMethod[]>('/payment-methods?include_inactive=1') ?? [];
+  } catch (error_: any) {
+    error.value = error_.message || 'No se pudieron cargar los métodos de pago';
+    notify(error.value, 'error');
   } finally {
     loading.value = false;
   }
 }
 
-function createNew() {
-  form.value = emptyForm();
-  formError.value = '';
-  view.value = 'create';
+function startCreate() {
+  editingId.value = -1;
+  draft.value = emptyDraft();
+  error.value = '';
 }
 
-function editItem(item: PaymentMethod) {
-  form.value = {
+function startEdit(item: PaymentMethod) {
+  editingId.value = item.id;
+  draft.value = {
     id: item.id,
     code: item.code,
     name: item.name,
@@ -195,59 +299,90 @@ function editItem(item: PaymentMethod) {
     requires_reference: Number(item.requires_reference) === 1,
     active: Number(item.is_active) === 1
   };
-  formError.value = '';
-  view.value = 'edit';
+  error.value = '';
 }
 
-function backToList() {
-  view.value = 'list';
-  formError.value = '';
-  loadItems();
+function cancelEdit() {
+  editingId.value = null;
+  error.value = '';
 }
 
-async function handleSave() {
-  if (!form.value.code.trim() || !form.value.name.trim()) {
-    formError.value = 'El código y el nombre son obligatorios.';
-    notify(formError.value, 'warning');
+async function saveDraft() {
+  const code = draft.value.code.trim().toUpperCase();
+  const name = draft.value.name.trim();
+  if (!code || !name) {
+    error.value = 'El código y el nombre son obligatorios.';
+    notify(error.value, 'warning');
     return;
   }
+  const duplicate = items.value.find((item) => item.code.toUpperCase() === code && item.id !== draft.value.id);
+  if (duplicate) {
+    error.value = `Ya existe un método de pago con el código "${code}".`;
+    notify(error.value, 'warning');
+    return;
+  }
+
   saving.value = true;
-  formError.value = '';
+  error.value = '';
   try {
     const payload = {
-      code: form.value.code,
-      name: form.value.name,
-      kind: form.value.kind,
-      affects_cash: form.value.affects_cash ? 1 : 0,
-      affects_bank: form.value.affects_bank ? 1 : 0,
-      requires_reference: form.value.requires_reference ? 1 : 0,
-      is_active: form.value.active
+      code,
+      name,
+      kind: draft.value.kind,
+      affects_cash: draft.value.affects_cash ? 1 : 0,
+      affects_bank: draft.value.affects_bank ? 1 : 0,
+      requires_reference: draft.value.requires_reference ? 1 : 0,
+      is_active: draft.value.active
     };
-    if (form.value.id) {
-      await api.put(`/payment-methods/${form.value.id}`, payload);
+    if (draft.value.id) {
+      await api.put(`/payment-methods/${draft.value.id}`, payload);
       notify('Método de pago actualizado correctamente.');
     } else {
       await api.post('/payment-methods', payload);
       notify('Método de pago creado correctamente.');
     }
-    view.value = 'list';
+    editingId.value = null;
     await loadItems();
-  } catch (error: any) {
-    formError.value = error.message || 'No se pudo guardar el método de pago.';
-    notify(formError.value, 'error');
+  } catch (error_: any) {
+    error.value = error_.message || 'No se pudo guardar el método de pago.';
+    notify(error.value, 'error');
   } finally {
     saving.value = false;
   }
 }
 
-async function deleteItem(item: PaymentMethod) {
-  if (!window.confirm(`¿Eliminar el método "${item.code} - ${item.name}"?`)) return;
+async function toggleStatus(item: PaymentMethod) {
+  const active = Number(item.is_active) !== 1;
+  error.value = '';
+  try {
+    await api.put(`/payment-methods/${item.id}`, {
+      code: item.code,
+      name: item.name,
+      kind: item.kind,
+      affects_cash: item.affects_cash,
+      affects_bank: item.affects_bank,
+      requires_reference: item.requires_reference,
+      is_active: active
+    });
+    notify(active ? 'Método de pago activado correctamente.' : 'Método de pago desactivado; permanece visible en configuración.');
+    await loadItems();
+  } catch (error_: any) {
+    error.value = error_.message || 'No se pudo cambiar el estado del método de pago';
+    notify(error.value, 'error');
+  }
+}
+
+async function removeItem(item: PaymentMethod) {
+  if (!window.confirm(`¿Eliminar el método "${item.code} - ${item.name}"? El registro se ocultará y dejará de mostrarse.`)) return;
+  error.value = '';
   try {
     await api.delete(`/payment-methods/${item.id}`);
-    notify('Método de pago eliminado correctamente.');
+    notify('Método de pago ocultado; ya no se muestra.', 'warning');
+    if (editingId.value === item.id) editingId.value = null;
     await loadItems();
-  } catch (error: any) {
-    notify(error.message || 'No se pudo eliminar el método de pago', 'error');
+  } catch (error_: any) {
+    error.value = error_.message || 'No se pudo ocultar el método de pago';
+    notify(error.value, 'error');
   }
 }
 </script>

@@ -302,7 +302,12 @@
                     <td
                       v-for="column in columns"
                       :key="column.key"
-                      :class="column.numeric ? 'text-right font-semibold text-slate-700' : ''"
+                      :class="[
+                        column.numeric ? 'text-right font-semibold text-slate-700' : '',
+                        activeReport === 'checks' && column.key === 'status'
+                          ? row.status === 'Anulado' ? 'font-semibold text-rose-700' : 'font-semibold text-emerald-700'
+                          : ''
+                      ]"
                     >{{ display(row, column) }}</td>
                   </tr>
                 </tbody>
@@ -321,7 +326,7 @@ import { api } from '../../services/api';
 import { notify } from '../../composables/useToast';
 import PageHeader from '../../components/PageHeader.vue';
 
-type ReportKey = 'results' | 'balance' | 'trial' | 'ledger' | 'cash' | 'journal';
+type ReportKey = 'results' | 'balance' | 'trial' | 'ledger' | 'cash' | 'journal' | 'checks';
 type DataKey = ReportKey | 'resultsCumulative';
 type Column = { key: string; label: string; numeric?: boolean };
 
@@ -334,7 +339,8 @@ const reportCards: ReportCard[] = [
   { key: 'trial', title: 'Balance de comprobación', subtitle: 'Débitos y créditos por cuenta' },
   { key: 'ledger', title: 'Libro mayor', subtitle: 'Movimientos detallados por cuenta' },
   { key: 'cash', title: 'Flujo de efectivo', subtitle: 'Entradas y salidas de caja y banco' },
-  { key: 'journal', title: 'Libro diario', subtitle: 'Asientos contabilizados por fecha' }
+  { key: 'journal', title: 'Libro diario', subtitle: 'Asientos contabilizados por fecha' },
+  { key: 'checks', title: 'Reporte de cheques', subtitle: 'Cheques emitidos, facturas y anulaciones' }
 ];
 
 const reportYears = (() => {
@@ -353,7 +359,8 @@ const data = ref<Record<DataKey, any[]>>({
   trial: [],
   ledger: [],
   cash: [],
-  journal: []
+  journal: [],
+  checks: []
 });
 const errors = ref<Record<DataKey, string>>({
   results: '',
@@ -362,7 +369,8 @@ const errors = ref<Record<DataKey, string>>({
   trial: '',
   ledger: '',
   cash: '',
-  journal: ''
+  journal: '',
+  checks: ''
 });
 
 const periodLabel = computed(() => {
@@ -388,7 +396,8 @@ const paths = computed<Record<DataKey, string>>(() => ({
   trial: `/accounting/reports/trial-balance?${queryStrings.value.range}`,
   ledger: `/accounting/reports/ledger?${queryStrings.value.range}`,
   cash: `/accounting/reports/cash-flow?${queryStrings.value.range}`,
-  journal: `/accounting/reports/journal?${queryStrings.value.range}`
+  journal: `/accounting/reports/journal?${queryStrings.value.range}`,
+  checks: `/accounting/reports/checks?${queryStrings.value.range}`
 }));
 
 const activeMeta = computed(() => reportCards.find((card) => card.key === activeReport.value) || reportCards[0]);
@@ -410,6 +419,18 @@ const columns = computed<Column[]>(() => {
       { key: 'entry_number', label: 'Asiento' },
       { key: 'description', label: 'Descripción' },
       { key: 'amount', label: 'Importe', numeric: true }
+    ];
+  }
+  if (activeReport.value === 'checks') {
+    return [
+      { key: 'date', label: 'Fecha' },
+      { key: 'check_number', label: 'N.º cheque' },
+      { key: 'provider_name', label: 'Proveedor' },
+      { key: 'invoice_number', label: 'Factura' },
+      { key: 'amount', label: 'Monto', numeric: true },
+      { key: 'status', label: 'Estado' },
+      { key: 'entry_number', label: 'Asiento' },
+      { key: 'void_reason', label: 'Motivo de anulación' }
     ];
   }
   return [
@@ -466,6 +487,15 @@ const balanceGroups = computed(() => [
 ]);
 
 const activeSummary = computed<SummaryCard[]>(() => {
+  if (activeReport.value === 'checks') {
+    const active = activeRows.value.filter((row) => row.status === 'Aplicado');
+    const voided = activeRows.value.filter((row) => row.status === 'Anulado');
+    return [
+      { label: 'Cheques aplicados', value: String(active.length) },
+      { label: 'Cheques anulados', value: String(voided.length), alert: voided.length > 0 },
+      { label: 'Total aplicado', value: money(sumField(active, 'amount')) }
+    ];
+  }
   if (activeReport.value === 'trial') {
     const debit = sumField(activeRows.value, 'debit');
     const credit = sumField(activeRows.value, 'credit');
@@ -500,6 +530,9 @@ const cardValue = (key: ReportKey) => {
   if (key === 'trial') return money(sumField(data.value.trial || [], 'debit'));
   if (key === 'ledger') return String(data.value.ledger?.length || 0);
   if (key === 'cash') return money(sumField(data.value.cash || [], 'amount'));
+  if (key === 'checks') {
+    return String((data.value.checks || []).filter((row) => row.status === 'Anulado').length);
+  }
   return String(new Set((data.value.journal || []).map((row) => row.entry_number).filter(Boolean)).size);
 };
 

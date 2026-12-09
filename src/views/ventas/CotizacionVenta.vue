@@ -178,7 +178,7 @@
                 </select>
               </div>
               <div class="md:col-span-2 xl:col-span-3">
-                <label class="label" for="quote-notes">Notas</label>
+                <label class="label" for="quote-notes">Comentario</label>
                 <input id="quote-notes" v-model="form.notes" class="input" placeholder="Opcional" />
               </div>
             </div>
@@ -250,7 +250,7 @@
                 <input class="input bg-slate-50" :value="selectedQuote.item_count ?? selectedQuote.items?.length ?? '—'" readonly />
               </div>
               <div class="md:col-span-2">
-                <label class="label">Notas</label>
+                <label class="label">Comentario</label>
                 <input class="input bg-slate-50" :value="selectedQuote.notes || '—'" readonly />
               </div>
             </div>

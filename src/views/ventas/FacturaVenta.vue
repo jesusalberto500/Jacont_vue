@@ -20,7 +20,8 @@
             Volver
           </button>
           <button v-if="view === 'details' && selectedInvoice && selectedInvoice.status !== 'Borrador'" type="button" class="btn btn-secondary" @click="openPrint(selectedInvoice)">Imprimir</button>
-          <button v-if="view === 'details' && selectedInvoice?.status === 'Borrador'" type="button" class="btn btn-primary" @click="openEdit(selectedInvoice)">Editar factura</button>
+          <button v-if="view === 'details' && selectedInvoice && selectedInvoice.status !== 'Anulada'" type="button" class="btn btn-primary" @click="openEdit(selectedInvoice)">Editar factura</button>
+          <button v-if="view === 'details' && selectedInvoice && selectedInvoice.status !== 'Anulada'" type="button" class="btn btn-ghost text-red-500 hover:bg-red-50" :disabled="voiding" @click="voidDraft(selectedInvoice)">Anular factura</button>
           <button v-if="view === 'details' && selectedInvoice?.status === 'Borrador'" type="button" class="btn btn-accent" :disabled="authorizing" @click="authorizeSelected">
             {{ authorizing ? 'Autorizando…' : 'Autorizar factura' }}
           </button>
@@ -29,12 +30,12 @@
           <button v-if="view === 'details' && selectedInvoice" type="button" class="btn btn-secondary" @click="goToOtherType(selectedInvoice)">
             {{ isDeliveryInvoice ? 'Crear factura simple' : 'Crear factura con despacho' }}
           </button>
-          <button v-if="view === 'details' && selectedInvoice && (isDeliveryInvoice || selectedInvoice.doc_type === 'entrega')" type="button" class="btn btn-secondary" @click="selectedInvoice.delivery_id ? viewSelectedDelivery() : goToStockMovement(selectedInvoice)">Ver despacho</button>
-          <button v-if="view === 'create'" type="button" class="btn btn-secondary" :disabled="saving" @click="handleSaveDraft">
+          <button v-if="view === 'details' && selectedInvoice && (isDeliveryInvoice || selectedInvoice.doc_type === 'entrega')" type="button" class="btn btn-secondary" @click="selectedInvoice.delivery_id ? viewSelectedDelivery() : goToStockMovement(selectedInvoice)">Ver inventario</button>
+          <button v-if="view === 'create' && !isIssuedEdit" type="button" class="btn btn-secondary" :disabled="saving" @click="handleSaveDraft">
             {{ editingId ? 'Guardar cambios' : 'Guardar como borrador' }}
           </button>
           <button v-if="view === 'create'" type="submit" form="sale-form" class="btn btn-primary" :disabled="saving">
-            {{ saving ? 'Guardando…' : editingId ? 'Guardar cambios y emitir' : isDeliveryInvoice ? 'Emitir y despachar' : 'Emitir factura' }}
+            {{ saving ? 'Guardando…' : isIssuedEdit ? 'Guardar cambios' : editingId ? 'Guardar cambios y emitir' : isDeliveryInvoice ? 'Emitir y despachar' : 'Emitir factura' }}
           </button>
         </template>
       </template>
@@ -149,8 +150,8 @@
                   <td><StatusBadge :status="invoice.status" /></td>
                   <td>
                     <div class="flex justify-end gap-1">
-                      <button v-if="invoice.status === 'Borrador'" type="button" class="btn btn-ghost btn-sm font-semibold text-emerald-600 hover:bg-emerald-50" @click="openEdit(invoice)">Editar</button>
-                      <button v-if="invoice.status === 'Borrador'" type="button" class="btn btn-ghost btn-sm text-red-500 hover:bg-red-50" @click="voidDraft(invoice)">Anular</button>
+                      <button v-if="invoice.status !== 'Anulada'" type="button" class="btn btn-ghost btn-sm font-semibold text-emerald-600 hover:bg-emerald-50" @click="openEdit(invoice)">Editar</button>
+                      <button v-if="invoice.status !== 'Anulada'" type="button" class="btn btn-ghost btn-sm text-red-500 hover:bg-red-50" @click="voidDraft(invoice)">Anular</button>
                       <button type="button" class="btn btn-ghost btn-sm" @click="viewDetails(invoice)">Ver</button>
                       <button v-if="invoice.status !== 'Borrador'" type="button" class="btn btn-ghost btn-sm" @click="openPrint(invoice)">Imprimir</button>
                     </div>
@@ -213,7 +214,7 @@
                 </select>
               </div>
               <div class="md:col-span-2 xl:col-span-2">
-                <label class="label" for="sale-notes">Notas</label>
+                <label class="label" for="sale-notes">Comentario</label>
                 <input id="sale-notes" v-model="form.notes" type="text" class="input" placeholder="Opcional" />
               </div>
               <div v-if="form.saleType === 'credito'" class="md:col-span-2">
@@ -242,7 +243,7 @@
             </div>
           </section>
 
-          <section class="card overflow-visible">
+          <section class="card overflow-hidden">
             <div class="flex items-center justify-between border-b border-slate-200 p-4">
               <div>
                 <h2 class="section-title">Detalle de venta</h2>
@@ -255,8 +256,8 @@
               <button type="button" class="btn btn-secondary btn-sm" @click="addItem">+ Agregar línea</button>
             </div>
 
-            <div class="overflow-visible">
-              <table class="w-full min-w-[1050px] text-left">
+            <div class="invoice-lines-scroll max-h-[70vh] overflow-auto overscroll-contain">
+              <table class="invoice-lines-table w-full min-w-[1050px] text-left">
                 <thead class="bg-slate-50">
                   <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     <th class="w-28 px-3 py-3">Código</th>
@@ -360,8 +361,8 @@
             <p v-if="formError" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{{ formError }}</p>
 
             <div class="mt-5 space-y-2">
-              <button type="submit" class="btn btn-primary w-full" :disabled="saving">{{ saving ? 'Guardando…' : editingId ? 'Guardar cambios y emitir' : isDeliveryInvoice ? 'Emitir y despachar' : 'Emitir factura' }}</button>
-              <button type="button" class="btn btn-secondary w-full" :disabled="saving" @click="handleSaveDraft">{{ editingId ? 'Guardar cambios' : 'Guardar como borrador' }}</button>
+              <button type="submit" class="btn btn-primary w-full" :disabled="saving">{{ saving ? 'Guardando…' : isIssuedEdit ? 'Guardar cambios' : editingId ? 'Guardar cambios y emitir' : isDeliveryInvoice ? 'Emitir y despachar' : 'Emitir factura' }}</button>
+              <button v-if="!isIssuedEdit" type="button" class="btn btn-secondary w-full" :disabled="saving" @click="handleSaveDraft">{{ editingId ? 'Guardar cambios' : 'Guardar como borrador' }}</button>
               <button type="button" class="btn btn-secondary w-full" @click="backToList">Cancelar</button>
             </div>
           </section>
@@ -467,8 +468,8 @@
               <input class="input bg-slate-50" :value="selectedInvoice.comprobante_code || '—'" readonly />
             </div>
             <div v-if="selectedInvoice.doc_type === 'entrega'">
-              <label class="label">Despacho</label>
-              <input class="input bg-slate-50" :value="`${selectedInvoice.delivery_number || '—'} · ${formatDate(selectedInvoice.delivery_date)}`" readonly />
+              <label class="label">Inventario</label>
+              <input class="input bg-slate-50" value="Salida incluida en la factura" readonly />
               <p v-if="selectedInvoice.delivered_to" class="mt-1 text-[11px] text-slate-500">Recibido por {{ selectedInvoice.delivered_to }}</p>
               <p v-if="selectedInvoice.delivery_notes" class="mt-1 text-[11px] text-slate-400">{{ selectedInvoice.delivery_notes }}</p>
             </div>
@@ -664,13 +665,20 @@
                 <button v-if="!selectedInvoice.delivery_id && selectedInvoice.doc_type !== 'entrega'" type="button" class="btn btn-accent btn-sm" @click="goToDeliveryForInvoice(selectedInvoice)">+ Crear despacho</button>
               </div>
               <div class="mt-2 space-y-2">
-                <div v-if="selectedInvoice.delivery_id || selectedInvoice.doc_type === 'entrega'" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
+                <div v-if="selectedInvoice.doc_type === 'entrega'" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
                   <div>
-                    <p class="text-sm font-medium text-slate-700">Despacho · {{ selectedInvoice.delivery_number || 'Con despacho' }}</p>
-                    <p class="mt-0.5 text-xs text-slate-400">Mercancía entregada</p>
+                    <p class="text-sm font-medium text-slate-700">Factura con despacho · inventario incluido</p>
+                    <p class="mt-0.5 text-xs text-slate-400">Salida de mercancía registrada en la factura</p>
                   </div>
                   <button v-if="selectedInvoice.delivery_id" type="button" class="btn btn-secondary btn-sm shrink-0" @click="viewSelectedDelivery">Ver</button>
                   <button v-else type="button" class="btn btn-secondary btn-sm shrink-0" @click="goToStockMovement(selectedInvoice)">Ver</button>
+                </div>
+                <div v-else-if="selectedInvoice.delivery_id" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
+                  <div>
+                    <p class="text-sm font-medium text-slate-700">Despacho independiente · {{ selectedInvoice.delivery_number }}</p>
+                    <p class="mt-0.5 text-xs text-slate-400">Documento de inventario vinculado</p>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="viewSelectedDelivery">Ver</button>
                 </div>
                 <div v-if="relatedPaymentId" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
                   <div>
@@ -832,6 +840,7 @@ const company = ref<CompanySettings | null>(null);
 
 const selectedInvoice = ref<SaleInvoice | null>(null);
 const editingId = ref<number | null>(null);
+const editingStatus = ref('');
 const relationOrderId = ref(0);
 const relationQuoteId = ref(0);
 const relationSaving = ref(false);
@@ -854,6 +863,7 @@ const grossAmount = computed(() => form.value.items.reduce((total, item) => tota
 const discountTotal = computed(() => form.value.items.reduce((total, item) => total + Number(item.discount || 0), 0));
 const taxTotal = computed(() => form.value.items.reduce((total, item) => total + lineTax(item), 0));
 const totalAmount = computed(() => round2(grossAmount.value - discountTotal.value + taxTotal.value));
+const isIssuedEdit = computed(() => editingId.value !== null && editingStatus.value !== 'Borrador');
 
 const dueDatePreview = computed(() => {
   if (!form.value.date) return '';
@@ -903,7 +913,7 @@ const relationQuotes = computed(() => {
 const headerTitle = computed(() => {
   if (view.value === 'list') return isDeliveryInvoice.value ? 'Facturas con despacho' : 'Facturas';
   if (view.value === 'details' && selectedInvoice.value) return selectedInvoice.value.internal_number || (isDeliveryInvoice.value ? 'Factura con despacho' : 'Factura de venta');
-  if (editingId.value) return isDeliveryInvoice.value ? 'Editar borrador con despacho' : 'Editar borrador de venta';
+  if (editingId.value) return isDeliveryInvoice.value ? 'Editar factura con despacho' : 'Editar factura de venta';
   return isDeliveryInvoice.value ? 'Nueva factura con despacho' : 'Nueva factura de venta';
 });
 
@@ -1195,6 +1205,7 @@ async function loadCatalogs() {
 
 function openCreate() {
   editingId.value = null;
+  editingStatus.value = '';
   form.value = createEmptyForm();
   formError.value = '';
   originLabel.value = '';
@@ -1218,12 +1229,13 @@ async function openEdit(invoice: SaleInvoice) {
   selectedInvoice.value = null;
   try {
     const full = await api.get(`/sales-invoices/${invoice.id}`) as SaleInvoice;
-    if (full.status !== 'Borrador') {
-      notify('Solo se pueden editar facturas en estado Borrador', 'error');
+    if (full.status === 'Anulada') {
+      notify('Las facturas anuladas no se pueden editar', 'error');
       view.value = 'list';
       return;
     }
     editingId.value = full.id;
+    editingStatus.value = full.status || 'Borrador';
     form.value = {
       ...createEmptyForm(),
       customerId: Number(full.customer_id || 0),
@@ -1283,6 +1295,7 @@ function backToList() {
   view.value = 'list';
   formError.value = '';
   editingId.value = null;
+  editingStatus.value = '';
   selectedInvoice.value = null;
   originLabel.value = '';
   const hasQuery = Boolean(route.query.open || route.query.edit || route.query.editar || originFromQuery());
@@ -1468,6 +1481,10 @@ function addItem() {
 }
 
 function removeItem(index: number) {
+  if (form.value.items.length <= 1) {
+    notify('La factura debe conservar al menos una línea.', 'error');
+    return;
+  }
   form.value.items.splice(index, 1);
 }
 
@@ -1557,6 +1574,41 @@ async function quickOpenCash() {
   }
 }
 
+function buildCorePayload() {
+  return {
+    customer_id: form.value.customerId,
+    date: form.value.date,
+    sale_type: form.value.saleType,
+    branch_id: form.value.branchId || null,
+    warehouse_id: form.value.warehouseId || null,
+    comprobante_type_id: form.value.comprobanteTypeId,
+    notes: form.value.notes,
+    doc_type: currentDocType.value,
+    pedido_id: form.value.pedidoId || null,
+    pedido_number: form.value.pedidoNumber || null,
+    source_type: form.value.sourceType || null,
+    source_id: form.value.sourceId || null,
+    source_number: form.value.sourceNumber || null,
+    delivery_date: isDeliveryInvoice.value ? (form.value.deliveryDate || form.value.date) : null,
+    delivered_to: isDeliveryInvoice.value ? (form.value.deliveredTo || null) : null,
+    delivery_notes: isDeliveryInvoice.value ? (form.value.deliveryNotes || null) : null,
+    items: form.value.items
+      .filter((item) => item.articleId)
+      .map((item) => ({
+        article_id: item.articleId,
+        uom: item.uom || item.base_uom || null,
+        base_uom: item.base_uom || item.uom || null,
+        conversion_factor: Number(item.conversion_factor || 1) || 1,
+        base_qty: Number(item.qty) * (Number(item.conversion_factor || 1) || 1),
+        qty: Number(item.qty),
+        price: Number(item.price),
+        discount_amount: Number(item.discount || 0),
+        tax_id: item.taxId,
+        tax_rate: Number(item.taxRate || 0)
+      }))
+  };
+}
+
 function validateCore(): boolean {
   formError.value = '';
   if (!form.value.customerId) {
@@ -1633,54 +1685,22 @@ async function authorizeSelected() {
 
 async function submitInvoice(draft: boolean) {
   if (!validateCore()) return;
-  const payments = buildPayments();
+  const payments = isIssuedEdit.value ? [] : buildPayments();
   if (payments === null) return;
 
   saving.value = true;
   try {
-    const payload = {
-      customer_id: form.value.customerId,
-      date: form.value.date,
-      sale_type: form.value.saleType,
-      branch_id: form.value.branchId || null,
-      warehouse_id: form.value.warehouseId || null,
-      comprobante_type_id: form.value.comprobanteTypeId,
-      notes: form.value.notes,
-      doc_type: currentDocType.value,
-      pedido_id: form.value.pedidoId || null,
-      pedido_number: form.value.pedidoNumber || null,
-      source_type: form.value.sourceType || null,
-      source_id: form.value.sourceId || null,
-      source_number: form.value.sourceNumber || null,
-      delivery_date: isDeliveryInvoice.value ? (form.value.deliveryDate || form.value.date) : null,
-      delivered_to: isDeliveryInvoice.value ? (form.value.deliveredTo || null) : null,
-      delivery_notes: isDeliveryInvoice.value ? (form.value.deliveryNotes || null) : null,
-      items: form.value.items
-        .filter((item) => item.articleId)
-        .map((item) => ({
-          article_id: item.articleId,
-          uom: item.uom || item.base_uom || null,
-          base_uom: item.base_uom || item.uom || null,
-          conversion_factor: Number(item.conversion_factor || 1) || 1,
-          base_qty: Number(item.qty) * (Number(item.conversion_factor || 1) || 1),
-          qty: Number(item.qty),
-          price: Number(item.price),
-          discount_amount: Number(item.discount || 0),
-          tax_id: item.taxId
-        })),
-      payments,
-      draft
-    };
+    const payload = { ...buildCorePayload(), payments, draft };
     let saved: SaleInvoice;
     if (editingId.value) {
       saved = await api.put(`/sales-invoices/${editingId.value}`, payload) as SaleInvoice;
-      if (!draft) saved = await api.post(`/sales-invoices/${editingId.value}/confirm`, {}) as SaleInvoice;
+      if (!draft && !isIssuedEdit.value) saved = await api.post(`/sales-invoices/${editingId.value}/confirm`, {}) as SaleInvoice;
     } else {
       saved = await api.post('/sales-invoices', payload) as SaleInvoice;
     }
-    notify(draft
+    notify(draft && !isIssuedEdit.value
       ? `Borrador ${saved.internal_number} guardado.`
-      : `Factura ${saved.internal_number} ${isDeliveryInvoice.value ? 'emitida y despachada' : 'emitida'} correctamente.`);
+      : `Factura ${saved.internal_number} ${isIssuedEdit.value ? 'actualizada' : isDeliveryInvoice.value ? 'emitida y despachada' : 'emitida'} correctamente.`);
     selectedInvoice.value = saved;
     view.value = 'details';
     await loadInvoices();
@@ -1710,6 +1730,8 @@ async function confirmVoid(reason: string) {
   try {
     await api.post(`/sales-invoices/${voidTarget.value.id}/void`, { reason });
     voidTarget.value = null;
+    view.value = 'list';
+    selectedInvoice.value = null;
     notify('Factura anulada.');
     await loadInvoices();
   } catch (error: any) {
@@ -1784,3 +1806,27 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat('es-DO', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
 }
 </script>
+
+<style scoped>
+.invoice-lines-scroll {
+  scrollbar-gutter: stable;
+}
+.invoice-lines-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #f8fafc;
+}
+.invoice-lines-table th:last-child,
+.invoice-lines-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 11;
+  background: #ffffff;
+  box-shadow: -2px 0 4px rgba(15, 23, 42, 0.06);
+}
+.invoice-lines-table th:last-child {
+  z-index: 12;
+  background: #f8fafc;
+}
+</style>

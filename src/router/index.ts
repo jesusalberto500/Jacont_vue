@@ -119,6 +119,11 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/inventario/MovimientosAlmacen.vue')
   },
   {
+    path: '/inventario/costos-articulos',
+    name: 'CostosArticulos',
+    component: () => import('../views/inventario/CostosArticulos.vue')
+  },
+  {
     path: '/inventario/salidas',
     name: 'SalidasInventario',
     component: () => import('../views/inventario/SalidasInventario.vue')
@@ -213,6 +218,11 @@ const routes: RouteRecordRaw[] = [
     path: '/configuracion/metodos-pago',
     name: 'MetodosPago',
     component: () => import('../views/configuracion/MetodosPago.vue')
+  },
+  {
+    path: '/configuracion/lineas-negocio',
+    name: 'LineasNegocio',
+    component: () => import('../views/configuracion/LineasNegocio.vue')
   },
   {
     path: '/tesoreria/cxc',

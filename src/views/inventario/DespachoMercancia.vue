@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="space-y-5">
     <PageHeader
       :eyebrow="view === 'list' ? 'Inventario' : 'Despacho de mercancía'"
       :title="headerTitle"
@@ -13,13 +13,73 @@
           Nuevo despacho
         </button>
         <template v-else>
-          <button type="button" class="btn btn-secondary" @click="backToList">Volver</button>
-          <button v-if="view === 'create'" type="button" class="btn btn-secondary" :disabled="saving" @click="saveDraft">Guardar borrador</button>
-          <button v-if="view === 'create'" type="button" class="btn btn-primary" :disabled="saving" @click="handleSubmit">
-            {{ saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Guardar y confirmar' }}
-          </button>
-          <button v-if="view === 'details' && selectedDelivery?.status !== 'Confirmada'" type="button" class="btn btn-secondary" @click="editSelected">Editar</button>
-          <button v-if="view === 'details' && selectedDelivery?.status === 'Borrador'" type="button" class="btn btn-primary" @click="confirmSelected">Confirmar salida</button>
+          <button type="button" class="btn btn-secondary" :disabled="saving || voiding || printing" @click="backToList">Volver</button>
+          <template v-if="view === 'create'">
+            <button type="button" class="btn btn-secondary" :disabled="saving" @click="saveDraft">Guardar borrador</button>
+            <button type="button" class="btn btn-accent" :disabled="saving" @click="handleSubmit">
+              {{ saving ? 'Guardando…' : editingId ? 'Actualizar borrador' : 'Guardar y confirmar' }}
+            </button>
+          </template>
+          <template v-else-if="selectedDelivery">
+            <button
+              v-if="selectedDelivery.status === 'Borrador'"
+              type="button"
+              class="btn btn-accent"
+              :disabled="saving || voiding"
+              @click="confirmSelected"
+            >
+              Confirmar salida
+            </button>
+            <button
+              v-if="selectedDelivery.status === 'Borrador'"
+              type="button"
+              class="btn btn-primary"
+              :disabled="saving || voiding"
+              @click="editSelected"
+            >
+              Editar
+            </button>
+            <button type="button" class="btn btn-secondary" :disabled="printing || voiding" @click="openPrint(selectedDelivery)">
+              {{ printing ? 'Preparando…' : 'Imprimir' }}
+            </button>
+            <div class="relative">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                :disabled="voiding"
+                :aria-expanded="moreOpen"
+                aria-label="Más acciones"
+                @click="moreOpen = !moreOpen"
+              >
+                Más acciones
+              </button>
+              <div
+                v-if="moreOpen"
+                class="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                @click.stop="moreOpen = false"
+              >
+                <button
+                  v-if="selectedDelivery.movement_number"
+                  type="button"
+                  class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                  @click="viewStockMovement(selectedDelivery)"
+                >
+                  Ver inventario
+                </button>
+                <button
+                  v-if="selectedDelivery.status !== 'Anulada'"
+                  type="button"
+                  class="block w-full px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
+                  @click="voidDelivery(selectedDelivery)"
+                >
+                  Anular
+                </button>
+                <p v-if="!selectedDelivery.movement_number && selectedDelivery.status === 'Anulada'" class="px-3 py-2 text-xs text-slate-400">
+                  No hay acciones adicionales.
+                </p>
+              </div>
+            </div>
+          </template>
         </template>
       </template>
     </PageHeader>
@@ -35,25 +95,26 @@
           <p class="mt-1 text-2xl font-bold text-amber-600">{{ deliveries.filter((delivery) => delivery.status === 'Borrador').length }}</p>
         </div>
         <div class="stat-card">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Artículos despachados</p>
-          <p class="mt-1 text-2xl font-bold text-[#273e50]">{{ deliveredItems }}</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Con salida registrada</p>
+          <p class="mt-1 text-2xl font-bold text-[#273e50]">{{ filteredDeliveries.filter((delivery) => delivery.movement_number).length }}</p>
         </div>
       </section>
 
       <section class="card overflow-hidden">
         <div class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <input v-model="listSearch" type="search" class="input w-full sm:max-w-xs" placeholder="Buscar por número o cliente…" />
+          <input v-model="listSearch" type="search" class="input w-full sm:max-w-xs" placeholder="Buscar por número, pedido, factura o cliente…" />
           <select v-model="statusFilter" class="select w-full sm:w-44">
             <option value="">Todos los estados</option>
             <option v-for="status in statuses" :key="status" :value="status">{{ status }}</option>
           </select>
         </div>
         <div class="overflow-x-auto">
-          <table class="table-base min-w-[800px]">
+          <table class="table-base min-w-[1000px]">
             <thead>
               <tr>
                 <th>Despacho #</th>
                 <th>Pedido</th>
+                <th>Factura</th>
                 <th>Cliente</th>
                 <th>Fecha</th>
                 <th>Almacén</th>
@@ -63,26 +124,33 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-if="loading"><td colspan="8" class="empty-row">Cargando despachos…</td></tr>
+              <tr v-if="loading"><td colspan="9" class="empty-row">Cargando despachos…</td></tr>
               <tr v-else-if="!filteredDeliveries.length">
-                <td colspan="8" class="p-0">
-                  <EmptyState title="No hay despachos" description="Registra un despacho desde un pedido para descontar el inventario." action-label="Nuevo despacho" @action="openCreate" />
+                <td colspan="9" class="p-0">
+                  <EmptyState
+                    :title="deliveries.length ? 'Sin resultados' : 'No hay despachos'"
+                    :description="deliveries.length ? 'No hay despachos que coincidan con la búsqueda.' : 'Registra un despacho desde un pedido o directamente desde el almacén.'"
+                    action-label="Nuevo despacho"
+                    @action="openCreate"
+                  />
                 </td>
               </tr>
               <template v-else>
                 <tr v-for="delivery in filteredDeliveries" :key="delivery.id">
                   <td><button type="button" class="font-bold text-[#273e50] hover:text-[#00b3a0]" @click="viewDetails(delivery)">{{ documentNumber(delivery) }}</button></td>
-                  <td class="text-xs text-slate-500">{{ delivery.sale_order_id ? `#${delivery.sale_order_id}` : '—' }}</td>
+                  <td class="text-xs text-slate-500">{{ delivery.order_number || '—' }}</td>
+                  <td class="text-xs text-slate-500">{{ delivery.invoice_number || '—' }}</td>
                   <td>{{ delivery.customer_name || '—' }}</td>
                   <td>{{ formatDate(delivery.date) }}</td>
-                  <td>{{ delivery.warehouse_code || (delivery.warehouse_id ? `#${delivery.warehouse_id}` : '—') }}</td>
+                  <td>{{ delivery.warehouse_code || '—' }}</td>
                   <td class="text-right font-semibold">{{ delivery.item_count ?? (delivery.items || []).length }}</td>
                   <td><StatusBadge :status="delivery.status" /></td>
                   <td>
                     <div class="flex justify-end gap-1">
+                      <button type="button" class="btn btn-ghost btn-sm text-[#00b3a0]" @click="openPrint(delivery)">Imprimir</button>
                       <button v-if="delivery.status === 'Borrador'" type="button" class="btn btn-ghost btn-sm text-emerald-600" @click="openEdit(delivery)">Editar</button>
-                      <button type="button" class="btn btn-ghost btn-sm text-[#00b3a0]" @click="viewStockMovement(delivery)">Inventario</button>
-                      <button v-if="delivery.status === 'Borrador'" type="button" class="btn btn-ghost btn-sm text-red-500" @click="voidDelivery(delivery)">Anular</button>
+                      <button v-if="delivery.movement_number" type="button" class="btn btn-ghost btn-sm text-[#00b3a0]" @click="viewStockMovement(delivery)">Inventario</button>
+                      <button v-if="delivery.status !== 'Anulada'" type="button" class="btn btn-ghost btn-sm text-red-500" @click="voidDelivery(delivery)">Anular</button>
                     </div>
                   </td>
                 </tr>
@@ -96,14 +164,33 @@
     <template v-else-if="view === 'create'">
       <form id="delivery-form" class="space-y-5" @submit.prevent="handleSubmit">
         <section class="card-padded">
-          <h2 class="section-title">Datos del despacho</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="section-title">Datos del despacho</h2>
+            <span class="text-xs font-semibold text-slate-500">{{ editingId ? documentNumber(selectedDelivery) : pendingNumber }}</span>
+          </div>
           <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div class="md:col-span-2">
+            <div>
+              <label class="label" for="delivery-customer">Cliente</label>
+              <select id="delivery-customer" v-model.number="form.customerId" class="select" :disabled="!!form.orderId || !!form.facturaId">
+                <option :value="0" disabled>Seleccione un cliente</option>
+                <option v-for="customer in customers" :key="customer.id" :value="customer.id">{{ customer.name }}{{ customer.rnc ? ` · ${customer.rnc}` : '' }}</option>
+              </select>
+            </div>
+            <div>
               <label class="label" for="delivery-order">Pedido</label>
-              <select id="delivery-order" v-model.number="form.orderId" class="select" @change="onOrderChange">
+              <select id="delivery-order" v-model.number="form.orderId" class="select" :disabled="saving || !!editingId" @change="onOrderChange">
                 <option :value="0">Sin pedido</option>
                 <option v-for="order in availableOrders" :key="order.id" :value="order.id">
                   {{ order.internal_number || `PED-${String(order.id).padStart(6, '0')}` }} · {{ order.customer_name || '—' }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="delivery-invoice">Factura</label>
+              <select id="delivery-invoice" v-model.number="form.facturaId" class="select" :disabled="saving || !!editingId" @change="onInvoiceChange">
+                <option :value="0">Sin factura</option>
+                <option v-for="invoice in availableInvoices" :key="invoice.id" :value="invoice.id">
+                  {{ invoice.internal_number || `VEN-${String(invoice.id).padStart(6, '0')}` }} · {{ invoice.customer_name || '—' }}
                 </option>
               </select>
             </div>
@@ -111,23 +198,41 @@
             <div>
               <label class="label" for="delivery-warehouse">Almacén</label>
               <select id="delivery-warehouse" v-model.number="form.warehouseId" class="select">
+                <option :value="0" disabled>Seleccione un almacén</option>
                 <option v-for="warehouse in activeWarehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.code }} · {{ warehouse.name }}</option>
               </select>
             </div>
             <div><label class="label" for="delivered-to">Recibido por</label><input id="delivered-to" v-model="form.deliveredTo" class="input" placeholder="Nombre de quien recibe" /></div>
             <div class="md:col-span-2 xl:col-span-3">
-              <label class="label" for="delivery-notes">Notas de despacho</label>
+              <label class="label" for="delivery-notes">Comentario de despacho</label>
               <input id="delivery-notes" v-model="form.notes" class="input" placeholder="Opcional" />
             </div>
           </div>
-          <p class="mt-3 text-xs font-medium text-teal-700">Al confirmar se registra la salida de inventario de los artículos listados.</p>
+          <p class="mt-3 text-xs font-medium text-teal-700">
+            El cliente se toma del pedido o factura cuando están seleccionados. Al confirmar se descuenta el stock y se deja constancia contable de la salida.
+          </p>
+          <p v-if="editingId" class="mt-1 text-xs text-slate-500">
+            Al editar un borrador no se cambian el pedido ni la factura; para vincular otro documento cree un despacho nuevo.
+          </p>
         </section>
 
-        <section class="card-padded">
-          <h2 class="section-title">Artículos a despachar</h2>
-          <div class="mt-4"><SaleDocumentLines v-model="form.items" mode="despacho" :warehouse-id="form.warehouseId" /></div>
-          <p v-if="formError" class="mt-3 text-sm font-medium text-rose-600">{{ formError }}</p>
-        </section>
+        <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <section class="card-padded">
+            <h2 class="section-title">Artículos a despachar</h2>
+            <p class="mt-1 text-xs text-slate-500">Solo cantidades y unidades base. Precio, descuento e impuestos no aplican a este documento.</p>
+            <div class="mt-4"><SaleDocumentLines v-model="form.items" mode="despacho" :warehouse-id="form.warehouseId" /></div>
+            <p v-if="formError" class="mt-3 text-sm font-medium text-rose-600">{{ formError }}</p>
+          </section>
+          <aside class="card-padded h-fit space-y-3">
+            <h2 class="section-title">Resumen de impacto</h2>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Líneas</span><span class="font-semibold">{{ formItemCount }}</span></div>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Unidades base</span><span class="font-semibold">{{ formatQty(formBaseQty) }}</span></div>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Almacén</span><span class="font-semibold">{{ selectedWarehouseLabel }}</span></div>
+            <div class="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+              Este documento no muestra precios ni impuestos; la salida se registra al confirmar.
+            </div>
+          </aside>
+        </div>
       </form>
     </template>
 
@@ -136,35 +241,81 @@
         <section class="card-padded">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 class="text-xl font-bold text-[#273e50]">{{ documentNumber(selectedDelivery) }}</h2>
-              <p class="mt-1 text-sm text-slate-500">{{ selectedDelivery.customer_name || '—' }} · {{ formatDate(selectedDelivery.date) }}</p>
+              <h2 class="text-xl font-bold text-[#273e50]">Despacho {{ documentNumber(selectedDelivery) }}</h2>
+              <p class="mt-1 text-sm text-slate-500">{{ selectedDelivery.customer_name || 'Cliente no especificado' }} · {{ formatDate(selectedDelivery.date) }}</p>
             </div>
             <StatusBadge :status="selectedDelivery.status" />
           </div>
-          <div class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><p class="text-xs text-slate-400">Pedido</p><p class="font-semibold">{{ selectedDelivery.sale_order_id ? `#${selectedDelivery.sale_order_id}` : '—' }}</p></div>
-            <div><p class="text-xs text-slate-400">Factura</p><p class="font-semibold">{{ selectedDelivery.sales_invoice_id ? `#${selectedDelivery.sales_invoice_id}` : '—' }}</p></div>
+
+          <h3 class="section-title mt-6">Documentos vinculados</h3>
+          <div class="mt-3 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p class="text-xs text-slate-400">Pedido</p>
+              <p class="font-semibold">{{ selectedDelivery.order_number || '—' }}</p>
+              <button v-if="selectedDelivery.sale_order_id" type="button" class="text-xs font-semibold text-[#00b3a0]" @click="goToOrder(selectedDelivery.sale_order_id)">Ver pedido</button>
+            </div>
+            <div>
+              <p class="text-xs text-slate-400">Factura</p>
+              <p class="font-semibold">{{ selectedDelivery.invoice_number || '—' }}</p>
+              <button v-if="selectedDelivery.sales_invoice_id" type="button" class="text-xs font-semibold text-[#00b3a0]" @click="goToInvoice(selectedDelivery.sales_invoice_id)">Ver factura</button>
+            </div>
+            <div><p class="text-xs text-slate-400">Almacén</p><p class="font-semibold">{{ warehouseLabel(selectedDelivery) }}</p></div>
+            <div><p class="text-xs text-slate-400">Movimiento</p><p class="font-semibold">{{ selectedDelivery.movement_number || 'Pendiente' }}</p></div>
             <div><p class="text-xs text-slate-400">Recibido por</p><p class="font-semibold">{{ selectedDelivery.delivered_to || '—' }}</p></div>
-            <div><p class="text-xs text-slate-400">Notas</p><p class="font-semibold">{{ selectedDelivery.notes || '—' }}</p></div>
+            <div><p class="text-xs text-slate-400">Comentario</p><p class="font-semibold">{{ selectedDelivery.notes || '—' }}</p></div>
+            <div v-if="selectedDelivery.confirmed_at"><p class="text-xs text-slate-400">Confirmado</p><p class="font-semibold">{{ formatDateTime(selectedDelivery.confirmed_at) }}</p></div>
+            <div v-if="selectedDelivery.status === 'Anulada'">
+              <p class="text-xs text-slate-400">Anulado</p>
+              <p class="font-semibold">{{ formatDateTime(selectedDelivery.voided_at) }} · {{ selectedDelivery.void_reason || '—' }}</p>
+            </div>
           </div>
         </section>
 
-        <section class="card overflow-hidden">
-          <div class="border-b border-slate-200 p-4"><h2 class="section-title">Artículos</h2></div>
-          <div class="overflow-x-auto">
-            <table class="table-base">
-              <thead><tr><th>Código</th><th>Artículo</th><th>U/M</th><th class="text-right">Cantidad</th></tr></thead>
-              <tbody>
-                <tr v-for="item in selectedDelivery.items || []" :key="item.id || 0">
-                  <td class="font-mono text-xs">{{ item.code || '—' }}</td>
-                  <td>{{ item.name || '—' }}</td>
-                  <td>{{ item.uom || '—' }}</td>
-                  <td class="text-right font-semibold">{{ formatQty(item.qty) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <section class="card overflow-hidden">
+            <div class="border-b border-slate-200 p-4"><h2 class="section-title">Artículos despachados</h2></div>
+            <div class="overflow-x-auto">
+              <table class="table-base min-w-[760px]">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Artículo</th>
+                    <th>U/M</th>
+                    <th class="text-right">Cantidad</th>
+                    <th class="text-right">Cant. base</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="!detailItems.length"><td colspan="5" class="empty-row">Este despacho no tiene artículos registrados.</td></tr>
+                  <tr v-for="item in detailItems" :key="item.id || 0">
+                    <td class="font-mono text-xs">{{ item.code || '—' }}</td>
+                    <td>{{ item.name || '—' }}</td>
+                    <td>{{ item.uom || '—' }}</td>
+                    <td class="text-right font-semibold">{{ formatQty(item.qty) }}</td>
+                    <td class="text-right">{{ formatQty(item.base_qty ?? item.qty) }}</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr class="bg-slate-50 font-bold text-[#273e50]">
+                    <td colspan="4" class="text-right">Total unidades base</td>
+                    <td class="text-right">{{ formatQty(detailBaseQty) }}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+
+          <aside class="card-padded h-fit space-y-3">
+            <h2 class="section-title">Impacto del documento</h2>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Estado</span><StatusBadge :status="selectedDelivery.status" /></div>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Líneas</span><span class="font-semibold">{{ detailItems.length }}</span></div>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Unidades base</span><span class="font-semibold">{{ formatQty(detailBaseQty) }}</span></div>
+            <div class="flex items-center justify-between text-sm text-slate-600"><span>Movimiento</span><span class="font-semibold">{{ selectedDelivery.movement_number || 'Pendiente' }}</span></div>
+            <div class="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+              Documento interno de salida. No genera CxC, precio ni impuestos; solo descuenta inventario.
+            </div>
+          </aside>
+        </div>
 
         <DocumentRelationsTabs
           source-type="sales_delivery"
@@ -174,16 +325,21 @@
           <div class="flex flex-wrap gap-2 pt-4">
             <button v-if="selectedDelivery.sale_order_id" type="button" class="btn btn-secondary btn-sm" @click="goToOrder(selectedDelivery.sale_order_id)">Ver pedido</button>
             <button v-if="selectedDelivery.sales_invoice_id" type="button" class="btn btn-secondary btn-sm" @click="goToInvoice(selectedDelivery.sales_invoice_id)">Ver factura</button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="viewStockMovement(selectedDelivery)">Ver movimiento de inventario</button>
+            <button v-if="selectedDelivery.movement_number" type="button" class="btn btn-secondary btn-sm" @click="viewStockMovement(selectedDelivery)">Ver movimiento de inventario</button>
+            <p v-if="!selectedDelivery.sale_order_id && !selectedDelivery.sales_invoice_id && !selectedDelivery.movement_number" class="text-sm text-slate-400">
+              Aún no hay documentos vinculados a este despacho.
+            </p>
           </div>
         </DocumentRelationsTabs>
       </div>
     </template>
 
+    <DespachoMercanciaPrint :open="!!printData" :data="printData" @close="printData = null" />
+
     <ReasonModal
       :open="!!voidTarget"
       title="Anular despacho"
-      :message="`Se anulará el despacho ${voidTarget ? documentNumber(voidTarget) : ''} y se revertirá la salida de inventario.`"
+      :message="voidMessage"
       confirm-label="Anular despacho"
       :busy="voiding"
       @cancel="voidTarget = null"
@@ -197,23 +353,28 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import { notify } from '../../composables/useToast';
-import type { SaleDelivery, SaleDocumentLineForm, SaleInvoice, SaleOrder, Warehouse } from '../../types';
+import type { Customer, SaleDelivery, SaleDocumentLineForm, SaleInvoice, SaleOrder, Warehouse } from '../../types';
 import PageHeader from '../../components/PageHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import SaleDocumentLines from '../../components/SaleDocumentLines.vue';
 import ReasonModal from '../../components/ReasonModal.vue';
 import DocumentRelationsTabs from '../../components/accounting/DocumentRelationsTabs.vue';
+import DespachoMercanciaPrint from './DespachoMercanciaPrint.vue';
 
 const route = useRoute();
 const router = useRouter();
 
 const loading = ref(false);
 const saving = ref(false);
+const printing = ref(false);
+const moreOpen = ref(false);
 const listSearch = ref('');
 const statusFilter = ref('');
 const deliveries = ref<SaleDelivery[]>([]);
 const orders = ref<SaleOrder[]>([]);
+const invoices = ref<SaleInvoice[]>([]);
+const customers = ref<Customer[]>([]);
 const warehouses = ref<Warehouse[]>([]);
 const selectedDelivery = ref<SaleDelivery | null>(null);
 const view = ref<'list' | 'create' | 'details'>('list');
@@ -221,6 +382,7 @@ const editingId = ref<number | null>(null);
 const formError = ref('');
 const voidTarget = ref<SaleDelivery | null>(null);
 const voiding = ref(false);
+const printData = ref<any | null>(null);
 let lineKey = 1;
 const form = ref(createForm());
 
@@ -229,17 +391,38 @@ const filteredDeliveries = computed(() => {
   const term = listSearch.value.trim().toLowerCase();
   return deliveries.value.filter((delivery) =>
     (!statusFilter.value || delivery.status === statusFilter.value)
-    && (!term || `${documentNumber(delivery)} ${delivery.customer_name || ''}`.toLowerCase().includes(term))
+    && (!term || `${documentNumber(delivery)} ${delivery.order_number || ''} ${delivery.invoice_number || ''} ${delivery.customer_name || ''}`.toLowerCase().includes(term))
   );
 });
-const deliveredItems = computed(() => deliveries.value.reduce((total, delivery) => total + Number(delivery.item_count ?? (delivery.items || []).length), 0));
-const availableOrders = computed(() => orders.value.filter((order) => order.status !== 'Anulada'));
+const availableOrders = computed(() => orders.value.filter((order) => order.status !== 'Anulada' || Number(order.id) === Number(form.value.orderId)));
+const availableInvoices = computed(() => invoices.value.filter((invoice) =>
+  invoice.status !== 'Anulada'
+  && (!Number(invoice.delivery_id || 0) || Number(invoice.delivery_id) === Number(editingId.value))
+));
 const activeWarehouses = computed(() => warehouses.value.filter((warehouse) => Number(warehouse.is_active) === 1));
-const headerTitle = computed(() => (view.value === 'list' ? 'Despachos de mercancía' : view.value === 'create' ? (editingId.value ? 'Editar despacho' : 'Nuevo despacho') : documentNumber(selectedDelivery.value)));
-const headerSubtitle = computed(() => (view.value === 'list' ? 'Salidas de inventario asociadas a pedidos o facturas.' : view.value === 'create' ? 'Confirma las cantidades que salen del almacén.' : 'Detalle del despacho y su movimiento de inventario.'));
+const pendingNumber = computed(() => 'Se asignará al guardar');
+const headerTitle = computed(() => (view.value === 'list' ? 'Despachos de mercancía' : view.value === 'create' ? (editingId.value ? 'Editar despacho' : 'Nuevo despacho') : `Despacho ${documentNumber(selectedDelivery.value)}`));
+const headerSubtitle = computed(() => (view.value === 'list' ? 'Salidas de inventario registradas por almacén.' : view.value === 'create' ? 'Confirma las cantidades que salen del almacén.' : 'Detalle del despacho y su movimiento de inventario.'));
+const voidMessage = computed(() => voidTarget.value?.status === 'Confirmada'
+  ? `Se anulará el despacho ${voidTarget.value ? documentNumber(voidTarget.value) : ''} y se revertirá la salida de inventario.`
+  : `Se anulará el borrador de despacho ${voidTarget.value ? documentNumber(voidTarget.value) : ''}.`);
+const formItems = computed(() => form.value.items.filter((item) => item.article_id || String(item.search || '').trim() || String(item.code || '').trim() || String(item.name || '').trim()));
+const formItemCount = computed(() => formItems.value.filter((item) => item.article_id).length);
+const formBaseQty = computed(() => formItems.value.reduce((sum, item) => sum + num(item.qty) * (num(item.conversion_factor) || 1), 0));
+const selectedWarehouseLabel = computed(() => {
+  const warehouse = activeWarehouses.value.find((candidate) => Number(candidate.id) === Number(form.value.warehouseId));
+  return warehouse ? `${warehouse.code} · ${warehouse.name}` : '—';
+});
+const detailItems = computed(() => Array.isArray(selectedDelivery.value?.items) ? selectedDelivery.value.items : []);
+const detailBaseQty = computed(() => detailItems.value.reduce((sum, item) => sum + num(item.base_qty ?? item.qty), 0));
 
 function today() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function num(value: any) {
+  const amount = Number(value || 0);
+  return Number.isFinite(amount) ? amount : 0;
 }
 
 function emptyLine(): SaleDocumentLineForm {
@@ -248,6 +431,7 @@ function emptyLine(): SaleDocumentLineForm {
 
 function createForm() {
   return {
+    customerId: 0,
     orderId: 0,
     facturaId: 0,
     date: today(),
@@ -259,19 +443,32 @@ function createForm() {
 }
 
 function documentNumber(delivery: SaleDelivery | null) {
-  return delivery?.delivery_number || (delivery ? `DES-${String(delivery.id).padStart(6, '0')}` : '—');
+  return delivery?.delivery_number || (delivery ? `DES${String(delivery.id).padStart(9, '0')}` : '—');
 }
 
 function formatDate(value?: string | null) {
   return value ? String(value).slice(0, 10) : '—';
 }
 
+function formatDateTime(value?: string | null) {
+  if (!value) return 'Pendiente';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return `${formatDate(String(value))} ${date.toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 function formatQty(value: any) {
-  return Number(value || 0).toLocaleString('es-DO', { maximumFractionDigits: 4 });
+  return num(value).toLocaleString('es-DO', { maximumFractionDigits: 4 });
+}
+
+function warehouseLabel(delivery: SaleDelivery) {
+  if (delivery.warehouse_code && delivery.warehouse_name) return `${delivery.warehouse_name} (${delivery.warehouse_code})`;
+  return delivery.warehouse_name || delivery.warehouse_code || '—';
 }
 
 function payload(status: string) {
   return {
+    customer_id: form.value.customerId || null,
     sale_order_id: form.value.orderId || null,
     sales_invoice_id: form.value.facturaId || null,
     date: form.value.date,
@@ -280,7 +477,7 @@ function payload(status: string) {
     notes: form.value.notes || null,
     status,
     movement_type: 'salida_venta',
-    items: form.value.items
+    items: formItems.value
       .filter((item) => item.article_id)
       .map((item) => ({
         article_id: item.article_id,
@@ -288,11 +485,21 @@ function payload(status: string) {
         name: item.name,
         uom: item.uom || item.base_uom || null,
         base_uom: item.base_uom || item.uom || null,
-        conversion_factor: Number(item.conversion_factor || 1) || 1,
-        base_qty: Number(item.qty || 0) * (Number(item.conversion_factor || 1) || 1),
-        qty: Number(item.qty || 0)
+        conversion_factor: num(item.conversion_factor) || 1,
+        base_qty: num(item.qty) * (num(item.conversion_factor) || 1),
+        qty: num(item.qty)
       }))
   };
+}
+
+function validateForm() {
+  if (!form.value.date) return 'La fecha es obligatoria.';
+  if (!form.value.warehouseId) return 'Seleccione un almacén.';
+  if (!form.value.customerId && !form.value.orderId && !form.value.facturaId) return 'Seleccione un cliente, pedido o factura.';
+  const invalid = formItems.value.find((item) => !item.article_id);
+  if (invalid) return `Seleccione el artículo correspondiente a "${invalid.search || invalid.name || invalid.code}".`;
+  if (!formItems.value.some((item) => item.article_id && num(item.qty) > 0)) return 'Agregue al menos un artículo con cantidad.';
+  return '';
 }
 
 async function loadDeliveries() {
@@ -308,12 +515,16 @@ async function loadDeliveries() {
 
 async function loadCatalogs() {
   try {
-    const [orderRows, warehouseRows] = await Promise.all([
+    const [orderRows, invoiceRows, warehouseRows, customerRows] = await Promise.all([
       api.get('/sales-orders') as Promise<SaleOrder[]>,
-      api.get('/warehouses') as Promise<Warehouse[]>
+      api.get('/sales-invoices') as Promise<SaleInvoice[]>,
+      api.get('/warehouses') as Promise<Warehouse[]>,
+      api.get('/customers') as Promise<Customer[]>
     ]);
     orders.value = orderRows || [];
+    invoices.value = invoiceRows || [];
     warehouses.value = warehouseRows || [];
+    customers.value = customerRows || [];
   } catch (error: any) {
     notify(error.message || 'No se pudieron cargar los catálogos', 'error');
   }
@@ -321,12 +532,18 @@ async function loadCatalogs() {
 
 function openCreate() {
   editingId.value = null;
+  selectedDelivery.value = null;
   form.value = createForm();
   formError.value = '';
+  moreOpen.value = false;
   if (activeWarehouses.value.length) form.value.warehouseId = (activeWarehouses.value.find((warehouse) => Number(warehouse.is_default) === 1) || activeWarehouses.value[0]).id;
+  const preselectedCustomer = Number(route.query.cliente || 0);
+  if (preselectedCustomer) form.value.customerId = preselectedCustomer;
   const orderId = Number(route.query.pedido || route.query.order || 0);
   if (orderId) {
     form.value.orderId = orderId;
+    const order = orders.value.find((candidate) => Number(candidate.id) === orderId);
+    if (order) form.value.customerId = Number(order.customer_id || 0);
     onOrderChange();
   }
   const invoiceId = Number(route.query.factura || 0);
@@ -338,11 +555,16 @@ async function prefillFromInvoice(invoiceId: number) {
   try {
     const invoice = await api.get(`/sales-invoices/${invoiceId}`) as SaleInvoice;
     form.value.facturaId = invoice.id;
+    form.value.customerId = Number(invoice.customer_id || 0);
     if (invoice.delivery_date) form.value.date = String(invoice.delivery_date).slice(0, 10);
     if (invoice.delivered_to) form.value.deliveredTo = invoice.delivered_to;
     if (invoice.delivery_notes) form.value.notes = invoice.delivery_notes;
-    if (invoice.pedido_id || (['pedido', 'sales_order'].includes(invoice.source_type || '') ? invoice.source_id : 0)) {
-      form.value.orderId = Number(invoice.pedido_id || invoice.source_id || 0);
+    const sourceOrderId = Number(invoice.pedido_id || (['pedido', 'sales_order'].includes(invoice.source_type || '') ? invoice.source_id : 0) || 0);
+    if (sourceOrderId) {
+      form.value.orderId = sourceOrderId;
+      const order = orders.value.find((candidate) => Number(candidate.id) === sourceOrderId);
+      if (order) form.value.customerId = Number(order.customer_id || form.value.customerId || 0);
+      await onOrderChange();
     }
     const rows = (invoice.items || []).map((item) => ({
       key: lineKey++,
@@ -372,6 +594,7 @@ async function onOrderChange() {
       order = summary;
     }
   }
+  if (order.customer_id) form.value.customerId = Number(order.customer_id);
   if (order.warehouse_id) form.value.warehouseId = Number(order.warehouse_id);
   if (order.delivery_date) form.value.date = String(order.delivery_date).slice(0, 10);
   const rows = (order.items || [])
@@ -391,19 +614,36 @@ async function onOrderChange() {
   else notify('El pedido ya está despachado en su totalidad.', 'error');
 }
 
+function onInvoiceChange() {
+  const invoiceId = Number(form.value.facturaId || 0);
+  if (!invoiceId) return;
+  void prefillFromInvoice(invoiceId);
+}
+
 function backToList() {
+  moreOpen.value = false;
   view.value = 'list';
   selectedDelivery.value = null;
   void router.replace({ path: '/inventario/despachos' });
+  void loadDeliveries();
 }
 
 async function openEdit(delivery: SaleDelivery, preloaded?: SaleDelivery) {
-  editingId.value = delivery.id;
   formError.value = '';
+  moreOpen.value = false;
   try {
     const detail = preloaded || await api.get(`/sales-deliveries/${delivery.id}`) as SaleDelivery;
+    if (detail.status !== 'Borrador') {
+      editingId.value = null;
+      selectedDelivery.value = detail;
+      view.value = 'details';
+      notify('Solo se pueden editar despachos en estado Borrador', 'warning');
+      return;
+    }
+    editingId.value = delivery.id;
     selectedDelivery.value = detail;
     form.value = {
+      customerId: Number(detail.customer_id || 0),
       orderId: Number(detail.sale_order_id || 0),
       facturaId: Number(detail.sales_invoice_id || 0),
       date: String(detail.date || today()).slice(0, 10),
@@ -438,7 +678,20 @@ async function viewDetails(delivery: SaleDelivery) {
   view.value = 'details';
 }
 
+function accountingWarning(saved: SaleDelivery) {
+  const skipped = (saved as any)?.accounting?.skipped;
+  if (!skipped) return false;
+  notify('Despacho guardado, pero la contabilidad fue omitida. Revise la configuración contable.', 'warning');
+  return true;
+}
+
 async function persist(status: string) {
+  const validationError = validateForm();
+  if (validationError) {
+    formError.value = validationError;
+    notify(validationError, 'warning');
+    return;
+  }
   saving.value = true;
   formError.value = '';
   try {
@@ -447,11 +700,13 @@ async function persist(status: string) {
       ? await api.put(`/sales-deliveries/${editingId.value}`, body) as SaleDelivery
       : await api.post('/sales-deliveries', body) as SaleDelivery;
     if (status === 'Confirmada' && saved.status !== 'Confirmada') {
-      await api.post(`/sales-deliveries/${saved.id}/confirm`, {});
+      const confirmed = await api.post(`/sales-deliveries/${saved.id}/confirm`, {}) as SaleDelivery;
+      if (!accountingWarning(confirmed)) notify(`Despacho ${documentNumber(saved)} guardado y confirmado`, 'success');
+    } else if (!accountingWarning(saved)) {
+      notify(`Despacho ${documentNumber(saved)} guardado`, 'success');
     }
     await loadDeliveries();
     view.value = 'list';
-    notify(`Despacho ${saved.delivery_number || `#${saved.id}`} guardado`, 'success');
   } catch (error: any) {
     formError.value = error.message || 'No se pudo guardar el despacho';
     notify(formError.value, 'error');
@@ -465,9 +720,8 @@ function saveDraft() {
 }
 
 function handleSubmit() {
-  if (!form.value.items.some((item) => item.article_id && Number(item.qty) > 0)) {
-    formError.value = 'Agregue al menos un artículo con cantidad.';
-    notify(formError.value, 'warning');
+  if (editingId.value) {
+    void persist('Borrador');
     return;
   }
   void persist('Confirmada');
@@ -475,10 +729,10 @@ function handleSubmit() {
 
 async function confirmDelivery(delivery: SaleDelivery) {
   try {
-    await api.post(`/sales-deliveries/${delivery.id}/confirm`, {});
+    const confirmed = await api.post(`/sales-deliveries/${delivery.id}/confirm`, {}) as SaleDelivery;
+    selectedDelivery.value = confirmed;
     await loadDeliveries();
-    await viewDetails(delivery);
-    notify('Salida de inventario registrada', 'success');
+    if (!accountingWarning(confirmed)) notify(`Salida de inventario registrada en ${documentNumber(confirmed)}`, 'success');
   } catch (error: any) {
     notify(error.message || 'No se pudo confirmar el despacho', 'error');
   }
@@ -489,6 +743,7 @@ function confirmSelected() {
 }
 
 function voidDelivery(delivery: SaleDelivery) {
+  moreOpen.value = false;
   voidTarget.value = delivery;
 }
 
@@ -496,14 +751,42 @@ async function confirmVoid(reason: string) {
   if (!voidTarget.value) return;
   voiding.value = true;
   try {
-    await api.post(`/sales-deliveries/${voidTarget.value.id}/void`, { reason });
+    const voided = await api.post(`/sales-deliveries/${voidTarget.value.id}/void`, { reason }) as SaleDelivery;
     voidTarget.value = null;
+    selectedDelivery.value = voided;
     await loadDeliveries();
-    notify('Despacho anulado', 'success');
+    notify(`Despacho ${documentNumber(voided)} anulado`, 'success');
   } catch (error: any) {
     notify(error.message || 'No se pudo anular el despacho', 'error');
   } finally {
     voiding.value = false;
+  }
+}
+
+async function openPrint(delivery?: SaleDelivery | null) {
+  if (!delivery) return;
+  printing.value = true;
+  try {
+    const full = delivery.items?.length ? delivery : await api.get(`/sales-deliveries/${delivery.id}`) as SaleDelivery;
+    const customer = customers.value.find((candidate) => Number(candidate.id) === Number(full.customer_id)) || null;
+    let accounting: any = null;
+    if (full.status !== 'Borrador') {
+      const movementLines = await api.get('/accounting/movements?source_type=sales_delivery') as any[];
+      const lines = (movementLines || []).filter((line) => Number(line.source_id) === Number(full.id));
+      if (lines.length) {
+        try {
+          const entry = await api.get(`/accounting/journal-entries/${lines[0].entry_id}`) as any;
+          accounting = { ...entry, lines, period_code: lines[0].period_code };
+        } catch {
+          accounting = { entry_number: lines[0].entry_number, date: lines[0].date, status: lines[0].status, lines };
+        }
+      }
+    }
+    printData.value = { ...full, customer, accounting, generatedAt: new Date() };
+  } catch (error: any) {
+    notify(error.message || 'No se pudo preparar la impresión del despacho', 'error');
+  } finally {
+    printing.value = false;
   }
 }
 
@@ -512,11 +795,14 @@ function goToOrder(orderId: number) {
 }
 
 function goToInvoice(invoiceId: number) {
-  void router.push({ path: '/ventas/facturas', query: { factura: String(invoiceId), open: '1' } });
+  void router.push({ path: '/ventas/facturas', query: { open: String(invoiceId) } });
 }
 
 function viewStockMovement(delivery: SaleDelivery) {
-  void router.push({ path: '/inventario/movimientos', query: { source_id: String(delivery.id), movement_type: 'salida_venta' } });
+  void router.push({
+    path: '/inventario/movimientos',
+    query: { source_type: 'sales_delivery', source_id: String(delivery.id) }
+  });
 }
 
 function editSelected() {
@@ -530,11 +816,12 @@ async function openFromQuery() {
     openCreate();
     return;
   }
-  const id = Number(route.query.despacho || route.query.open || route.query.edit);
+  const editRaw = String(route.query.edit || route.query.editar || '');
+  const id = Number(route.query.despacho || editRaw || route.query.open || 0);
   if (!id) return;
   try {
     const detail = await api.get(`/sales-deliveries/${id}`) as SaleDelivery;
-    if (String(route.query.edit || route.query.editar || '') === String(id)) {
+    if (editRaw && editRaw === String(id)) {
       await openEdit(detail, detail);
       return;
     }

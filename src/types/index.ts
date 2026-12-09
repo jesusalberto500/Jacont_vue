@@ -6,6 +6,16 @@ export interface Tax {
   is_active: number;
 }
 
+export interface BusinessLine {
+  id: number;
+  code: string;
+  name: string;
+  is_active: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+}
+
 export interface Article {
   id: number;
   code: string;
@@ -13,6 +23,10 @@ export interface Article {
   alias?: string | null;
   sales_name?: string | null;
   purchase_name?: string | null;
+  lote?: string | null;
+  linea_negocio_id?: number | null;
+  linea_negocio_code?: string | null;
+  linea_negocio_name?: string | null;
   uom_base: string;
   stock?: number;
   cpp?: number;
@@ -257,6 +271,7 @@ export interface PurchaseOrder {
   tax_amount?: number;
   total: number;
   status: string;
+  notes?: string | null;
   created_at?: string;
   item_count?: number;
   items?: PurchaseOrderItem[];
@@ -298,6 +313,7 @@ export interface PurchaseInvoice {
   provider_name?: string;
   invoice_number?: string | null;
   date: string;
+  notes?: string | null;
   due_date?: string | null;
   base_amount: number;
   discount_total?: number;
@@ -541,6 +557,7 @@ export interface SaleDocumentLine {
   conversion_factor?: number;
   base_qty?: number;
   base_unit_price?: number;
+  unit_cost?: number;
   qty: number;
   unit_price?: number;
   discount_amount?: number;
@@ -626,15 +643,20 @@ export interface SaleDelivery {
   id: number;
   delivery_number?: string | null;
   sale_order_id?: number | null;
+  order_number?: string | null;
   sales_invoice_id?: number | null;
-  customer_id: number;
+  invoice_number?: string | null;
+  customer_id: number | null;
   customer_name?: string | null;
   date: string;
   warehouse_id?: number | null;
   warehouse_code?: string | null;
+  warehouse_name?: string | null;
   status: string;
   delivered_to?: string | null;
   notes?: string | null;
+  movement_number?: string | null;
+  total_cost?: number;
   item_count?: number;
   items?: SaleDocumentLine[];
   confirmed_at?: string | null;

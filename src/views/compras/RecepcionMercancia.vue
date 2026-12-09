@@ -302,51 +302,32 @@
         </div>
       </section>
 
-      <section class="card">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
-          <div>
-            <h2 class="section-title">Facturas de gasto aplicadas</h2>
-            <p class="mt-1 text-xs text-slate-400">
-              Se prorratean al costo sin impuestos. Si la liquidación está confirmada, se recalcula el CPP.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select v-model="selectedExpenseId" class="select w-full sm:w-72" :disabled="busy">
-              <option value="">Seleccionar factura de gasto</option>
-              <option v-for="invoice in availableExpenses" :key="invoice.id" :value="invoice.id">
-                {{ invoice.invoice_number || `Gasto #${invoice.id}` }} — {{ invoice.provider_name || 'Sin proveedor' }} — {{ money(expenseInvoiceCost(invoice)) }}
-              </option>
-            </select>
-            <button type="button" class="btn btn-accent btn-sm" :disabled="busy || !selectedExpenseId" @click="addExpense">
-              {{ busy ? 'Procesando…' : 'Agregar gasto' }}
-            </button>
-          </div>
+      <section v-if="view === 'details' && selected" class="card">
+        <div class="border-b border-slate-200 p-5">
+          <h2 class="section-title">Facturas de gasto incluidas</h2>
+          <p class="mt-1 text-xs text-slate-400">
+            Se prorratearon al costo sin impuestos. Para agregar o quitar facturas, entra en modo edición.
+          </p>
         </div>
         <div class="overflow-x-auto">
-          <table class="table-base min-w-[760px]">
+          <table class="table-base min-w-[640px]">
             <thead>
               <tr>
                 <th>Factura</th>
                 <th>Proveedor</th>
                 <th>Fecha</th>
                 <th class="text-right">Base sin impuesto</th>
-                <th class="text-right">Acciones</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!(selected.expenses || []).length">
-                <td colspan="5" class="empty-row">Sin facturas de gasto asociadas</td>
+                <td colspan="4" class="empty-row">Sin facturas de gasto incluidas</td>
               </tr>
-              <tr v-for="invoice in selected.expenses" :key="invoice.id">
+              <tr v-for="invoice in selected.expenses || []" :key="invoice.id">
                 <td class="font-semibold text-slate-800">{{ invoice.invoice_number || `Gasto #${invoice.id}` }}</td>
                 <td>{{ invoice.provider_name || '—' }}</td>
                 <td>{{ formatDate(invoice.date) }}</td>
                 <td class="text-right font-semibold text-amber-700">{{ money(expenseInvoiceCost(invoice)) }}</td>
-                <td class="text-right">
-                  <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="removeExpense(invoice)">
-                    Quitar
-                  </button>
-                </td>
               </tr>
             </tbody>
           </table>
@@ -513,12 +494,12 @@
         </div>
       </section>
 
-      <section v-if="!quantityOnly" class="card card-padded">
+      <section v-if="view === 'edit' && !quantityOnly" class="card card-padded">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h2 class="section-title">Facturas de gasto</h2>
+            <h2 class="section-title">Facturas de gasto aplicadas</h2>
             <p class="mt-1 text-xs text-slate-400">
-              Marca las facturas de gasto que se cargarán en esta liquidación; solo las marcadas quedarán asociadas.
+              Se prorratean al costo sin impuestos. Si la liquidación está confirmada, se recalcula el CPP.
             </p>
           </div>
           <div class="text-right">
@@ -1196,6 +1177,7 @@ async function addExpense() {
       purchase_invoice_id: Number(selectedExpenseId.value)
     }) as GoodsReceipt;
     selected.value = updated;
+    form.value.selectedExpenses = (updated.expenses || []).slice();
     selectedExpenseId.value = '';
     notify(
       updated.status === 'Recibida'
@@ -1222,6 +1204,7 @@ async function removeExpense(invoice: PurchaseInvoice) {
       `/goods-receipts/${selected.value.id}/expenses/${invoice.id}`
     ) as GoodsReceipt;
     selected.value = updated;
+    form.value.selectedExpenses = (updated.expenses || []).slice();
     notify(
       updated.status === 'Recibida'
         ? 'Factura de gasto retirada. Costo y CPP recalculados.'

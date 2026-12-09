@@ -58,6 +58,7 @@
         <span class="min-w-0">
           <span class="block text-sm font-semibold text-[#273e50]">{{ article.code }}</span>
           <span class="block truncate text-sm text-slate-600">{{ article.purchase_name || article.name }}</span>
+          <span v-if="classificationLabel(article)" class="block truncate text-xs text-slate-400">{{ classificationLabel(article) }}</span>
         </span>
         <span class="flex shrink-0 flex-col items-end gap-1">
           <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{{ article.uom_base || 'UN' }}</span>
@@ -84,7 +85,7 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
 }>(), {
   modelValue: '',
-  placeholder: 'Buscar por código o nombre…',
+  placeholder: 'Buscar por código, nombre, lote o línea de negocio…',
   disabled: false
 });
 
@@ -106,6 +107,13 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let requestToken = 0;
 
 const hasValue = computed(() => Boolean(props.modelValue));
+
+function classificationLabel(article: Article) {
+  return [
+    article.lote ? `Lote: ${article.lote}` : '',
+    article.linea_negocio_name ? `Línea: ${article.linea_negocio_code ? `${article.linea_negocio_code} - ` : ''}${article.linea_negocio_name}` : ''
+  ].filter(Boolean).join(' · ');
+}
 
 function onInput(event: Event) {
   const value = (event.target as HTMLInputElement).value;

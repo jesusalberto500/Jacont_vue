@@ -44,7 +44,7 @@
           </select>
         </div>
         <div>
-          <label class="label" for="exit-notes">Notas</label>
+          <label class="label" for="exit-notes">Comentario</label>
           <input id="exit-notes" v-model="form.notes" type="text" class="input" placeholder="Detalle opcional" />
         </div>
       </div>

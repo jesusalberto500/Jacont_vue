@@ -56,7 +56,7 @@ const byProvider = computed(() => {
     cur.maxOverdue = Math.max(cur.maxOverdue, Number(r.days_overdue || 0));
     map.set(r.provider_id, cur);
   }
-  return [...map.values()].filter((p) => p.balance > 0).sort((a, b) => b.balance - a.balance);
+  return [...map.values()].filter((p) => Math.abs(p.balance) > 0.005).sort((a, b) => b.balance - a.balance);
 });
 
 async function loadAll() {
@@ -94,7 +94,7 @@ async function openPaymentForm() {
 }
 
 function onProviderChange() {
-  const open = rows.value.filter((r) => r.provider_id === form.value.provider_id && Number(r.balance) > 0);
+  const open = rows.value.filter((r) => r.provider_id === form.value.provider_id && Math.abs(Number(r.balance)) > 0.005);
   form.value.allocations = open.map((r) => ({ purchase_invoice_id: r.id, amount: 0 }));
 }
 
@@ -114,11 +114,28 @@ function methodById(id: number) {
   return paymentMethods.value.find((m) => m.id === id);
 }
 
-function lineValid(l: { method_id: number; amount: number; bank_account_id: number; cash_session_id: number }) {
+function isCheckMethod(method?: PaymentMethod | null) {
+  return String(method?.code || '').toUpperCase() === 'CHE' || String(method?.kind || '').toLowerCase() === 'cheque';
+}
+
+async function ensureCheckNumber(l: { method_id: number; bank_account_id: number; reference: string }) {
+  const method = methodById(l.method_id);
+  if (!isCheckMethod(method) || !l.bank_account_id || String(l.reference || '').trim()) return;
+  try {
+    const result = await api.get<{ check_number: string }>(`/checks/next-number?bank_account_id=${l.bank_account_id}`);
+    l.reference = String(result.check_number || '');
+  } catch (err) {
+    notify((err as Error).message || 'No se pudo obtener el número de cheque', 'warning');
+  }
+}
+
+function lineValid(l: { method_id: number; amount: number; bank_account_id: number; cash_session_id: number; reference: string }) {
   const m = methodById(l.method_id);
   if (!m || Number(l.amount) <= 0) return false;
   if (Number(m.affects_cash) === 1 && !l.cash_session_id) return false;
   if (Number(m.affects_bank) === 1 && !l.bank_account_id) return false;
+  if (Number(m.requires_reference) === 1 && !String(l.reference || '').trim()) return false;
+  if (isCheckMethod(m) && !/^\d+$/.test(String(l.reference || '').trim())) return false;
   return true;
 }
 
@@ -128,13 +145,6 @@ function invoiceOf(id: number) {
   return rows.value.find((r) => r.id === id);
 }
 
-function overAlloc(a: { purchase_invoice_id: number; amount: number }) {
-  const inv = invoiceOf(a.purchase_invoice_id);
-  return inv ? Number(a.amount) > Number(inv.balance) + 0.005 : false;
-}
-
-const overAllocations = computed(() => form.value.allocations.some(overAlloc));
-
 function canSubmit() {
   return (
     form.value.provider_id > 0 &&
@@ -142,8 +152,7 @@ function canSubmit() {
     linesValid.value &&
     form.value.allocations.length > 0 &&
     allocationsTotal.value > 0 &&
-    !totalMismatch.value &&
-    !overAllocations.value
+    !totalMismatch.value
   );
 }
 
@@ -327,12 +336,12 @@ onMounted(loadAll);
               <td class="text-right text-slate-600">{{ money(invoiceOf(a.purchase_invoice_id)?.total_amount) }}</td>
               <td class="text-right text-slate-600">{{ money(invoiceOf(a.purchase_invoice_id)?.balance) }}</td>
               <td class="text-right">
-                <input v-model.number="a.amount" type="number" min="0" :max="invoiceOf(a.purchase_invoice_id)?.balance" step="0.01" class="input input-sm w-28 ml-auto" :class="{ 'ring-1 ring-red-300': overAlloc(a) }" />
+                <input v-model.number="a.amount" type="number" min="0" step="0.01" class="input input-sm w-28 ml-auto" />
               </td>
             </tr>
           </tbody>
         </table>
-        <EmptyState v-if="form.allocations.length === 0" title="Sin facturas abiertas" :description="form.provider_id ? 'Este proveedor no tiene facturas con saldo pendiente.' : 'Selecciona un proveedor para ver sus facturas.'" />
+        <EmptyState v-if="form.allocations.length === 0" title="Sin facturas disponibles" :description="form.provider_id ? 'Este proveedor no tiene facturas con saldo.' : 'Selecciona un proveedor para ver sus facturas.'" />
       </div>
 
       <div class="space-y-2">
@@ -350,11 +359,16 @@ onMounted(loadAll);
             <option :value="0">Caja abierta…</option>
             <option v-for="s in sessions" :key="s.id" :value="s.id">{{ s.cash_register_name || `Caja #${s.cash_register_id}` }}</option>
           </select>
-          <select v-else-if="methodById(line.method_id)?.affects_bank === 1" v-model.number="line.bank_account_id" class="input">
+          <select v-else-if="methodById(line.method_id)?.affects_bank === 1" v-model.number="line.bank_account_id" class="input" @change="ensureCheckNumber(line)">
             <option :value="0">Cuenta bancaria…</option>
             <option v-for="b in bankAccounts" :key="b.id" :value="b.id">{{ b.bank_name }} · {{ b.account_number }}</option>
           </select>
-          <input v-else-if="methodById(line.method_id)?.requires_reference === 1" v-model="line.reference" class="input" placeholder="Referencia" />
+          <input
+            v-if="methodById(line.method_id)?.requires_reference === 1"
+            v-model="line.reference"
+            class="input"
+            :placeholder="isCheckMethod(methodById(line.method_id)) ? 'Número de cheque' : 'Referencia'"
+          />
           <div class="md:col-span-3 md:flex md:justify-end">
             <button type="button" class="btn btn-ghost btn-sm text-red-600" @click="removeLine(idx)">Quitar</button>
           </div>
